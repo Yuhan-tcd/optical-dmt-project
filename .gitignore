@@ -1,0 +1,24 @@
+# Local environments, caches and setup artifacts. (本地环境)
+.venv/
+venv/
+.local/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+
+# Local reading copies and review packages. (本地阅读材料)
+/docs/local_sources/
+/*.pdf
+/*.zip
+/*.bundle
+/backup/
+
+# Small result tables/figures and report/report.pdf remain trackable.
