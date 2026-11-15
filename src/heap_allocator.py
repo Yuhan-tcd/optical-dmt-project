@@ -1,6 +1,7 @@
-"""Replace full scanning with a min-heap; keep the same buying rule. (最小堆)
+"""Modification: replace the full scan with a min-heap of next-bit costs.
 
-Uses generic primitives: https://docs.python.org/3.12/library/heapq.html
+The buying rule is unchanged; only the way the cheapest tone is found differs.
+Uses Python's heapq: https://docs.python.org/3.12/library/heapq.html
 """
 
 import heapq
@@ -8,41 +9,34 @@ import heapq
 from src.common import AllocationResult, initialize
 
 
-def _initialize_heap(g, energy_budget, gap, bmax):
-    """Build shared state and one heap of (next cost, index). (建堆)"""
-    bits, costs, remaining, cap = initialize(g, energy_budget, gap, bmax)
-    # A zero cap means no tone may carry a bit. (零上限无候选)
-    candidates = [(float(cost), i) for i, cost in enumerate(costs)] if cap else []
-    heapq.heapify(candidates)  # Build once, not again each round. (一次建堆)
-    return bits, candidates, remaining, cap
-
-
 def allocate_heap(g, energy_budget, gap=1.0, bmax=10):
-    """Return the same four fields as allocate_scan using a priority queue.
+    """Same inputs and outputs as allocate_scan, using a priority queue.
 
-    One candidate per uncapped tone; exact ties favor the smaller index.
-    Time O(N+B log(N+1)), space O(N), including setup. (堆顶与局部更新)
+    The heap holds one (next cost, tone index) entry per tone below the cap,
+    so exact cost ties also go to the lower index.
+    Time O(N + B log N) for B purchased bits; extra space O(N).
     """
-    bits, candidates, remaining, cap = _initialize_heap(g, energy_budget, gap, bmax)
+    bits, costs, remaining, cap = initialize(g, energy_budget, gap, bmax)
+    heap = [(float(cost), i) for i, cost in enumerate(costs)] if cap > 0 else []
+    heapq.heapify(heap)
     total_bits = 0
     stop_reason = "all_capped"
 
-    while candidates:
-        # 1. Read the cheapest candidate without removing it. (查看堆顶)
-        next_cost, i = candidates[0]
+    while heap:
+        # 1. The cheapest candidate is at the top of the heap.
+        next_cost, i = heap[0]
         if next_cost > remaining:
             stop_reason = "budget_exhausted"
             break
 
-        # 2. Remove the old entry, then buy one bit. (取出与购买)
-        heapq.heappop(candidates)
+        # 2. Buy one bit for tone i.
+        heapq.heappop(heap)
         remaining -= next_cost
         bits[i] += 1
         total_bits += 1
-        updated_cost = next_cost * 2.0
 
-        # 3. Put back only this tone's new candidate, if still below cap.
-        if bits[i] < cap:  # Capped tones leave the heap. (未达上限才放回)
-            heapq.heappush(candidates, (updated_cost, i))
+        # 3. Put tone i back with its doubled cost unless it reached the cap.
+        if bits[i] < cap:
+            heapq.heappush(heap, (next_cost * 2.0, i))
 
     return AllocationResult(bits, remaining, total_bits, stop_reason)

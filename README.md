@@ -9,40 +9,33 @@ Comparison experiments are the next stage.
 
 ## Setup
 
-Use Python 3.12; the local reference is Python 3.12.14 on macOS arm64.
-Run these commands from the repository root:
+Tested with Python 3.12 on macOS arm64. Run from the repository root:
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-lock.txt
-python -m pip check
-python scripts/check_environment.py
+python -m pip install -r requirements.txt
 ```
 
-If your interpreter has a different name, use it in the first command. Select
-`.venv/bin/python` in Cursor or VS Code. The checker verifies the pinned packages
-and saves an installation-check PNG under `.local/environment-check/`.
-
-## Run the example and tests
+## Run the examples and tests
 
 ```sh
 python -m examples.scan_demo
 python -m examples.heap_demo
-python -m unittest discover -s tests -p 'test_*.py' -v
+python -m unittest discover -s tests -v
 ```
 
-The examples print the allocation, remaining energy, total bits and stop reason.
-The heap example compares both methods on the two three-tone hand calculations.
-The 33 tests cover both implementations, including 300 tiny exhaustive cases per
-method, budget boundaries, ties, caps and exact agreement of all four outputs.
-The GitHub workflow runs environment checks, these tests and both examples.
+The examples print the allocation, remaining energy, total bits and stop reason
+for small hand-computable cases. The tests run every check on both methods:
+hand examples, budget boundary, ties, caps, invalid inputs, an exhaustive
+optimum on tiny cases, and scan/heap agreement on random cases. Each command
+finishes in a few seconds.
 
-- `src/allocators.py`: scan allocation loop.
-- `src/heap_allocator.py`: heap allocation loop.
-- `src/common.py`: input checks, initialization and result fields.
-- `tests/test_scan.py` and `tests/test_heap.py`: correctness and consistency checks.
-- `examples/scan_demo.py` and `examples/heap_demo.py`: runnable examples.
+- [`src/scan_allocator.py`](src/scan_allocator.py): baseline scan loop.
+- [`src/heap_allocator.py`](src/heap_allocator.py): modified heap loop.
+- [`src/common.py`](src/common.py): input checks, initial state and result type.
+- [`tests/test_allocators.py`](tests/test_allocators.py): correctness checks.
+- [`examples/`](examples): runnable examples.
 
 ## Model and interface
 
@@ -61,7 +54,7 @@ Call `allocate_scan(g, energy_budget, gap=1.0, bmax=10)` or
 | --- | --- |
 | `g` | Nonempty 1-D array of finite positive channel-to-noise ratios per unit transmitted energy |
 | `energy_budget` | Finite nonnegative energy allowance |
-| `gap` | Finite model gap parameter, at least 1 |
+| `gap` | Model gap parameter, at least 1 |
 | `bmax` | Nonnegative integer bit cap per tone |
 
 The result contains `bits`, `remaining_energy`, `total_bits` and `stop_reason`.
@@ -71,8 +64,7 @@ cheapest eligible bit is unaffordable; unused energy can remain.
 Each round buys the cheapest eligible bit, takes the smaller index on exact ties,
 pays its current cost, then doubles that tone's next-bit cost. With N tones and B
 purchased bits, scan time is O(N(B+1)). The heap maintains `(cost, index)`
-candidates with time O(N+B log(N+1)); both use O(N) additional space.
-Complete-call timings will include initialization.
+candidates with time O(N + B log N); both use O(N) additional space.
 
 ## Optical assumptions
 
@@ -83,7 +75,7 @@ dips. Inputs are synthetic; N counts data subcarriers and the budget is normaliz
 electrical-symbol energy. Full waveforms, clipping, fibre nonlinearity and BER
 are outside this model. Total bits are an allocation measure, not a measured Gb/s rate.
 
-## References and project records
+## References
 
 - J. Campello, *Practical Bit Loading for DMT*, ICC 1999, pp. 801–805.
   [DOI](https://doi.org/10.1109/ICC.1999.765384). Bit-loading background; this project
@@ -92,7 +84,5 @@ are outside this model. Total bits are an allocation measure, not a measured Gb/
   Partial-Response PAM4 for Future 5G Ethernet-Based Fronthaul Architecture*, 2018.
   [DOI](https://doi.org/10.1109/JLT.2018.2790579). Optical background.
 - [Python 3.12 heapq documentation](https://docs.python.org/3.12/library/heapq.html).
-
-[Source records](docs/IMPORTS.json) document code provenance.
 
 To finish: experiments, report and required contribution/assistance declaration.

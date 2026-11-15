@@ -1,2 +1,0 @@
-# Treat generated PDF documents as binary artifacts.
-*.pdf binary

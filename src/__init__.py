@@ -1,1 +1,1 @@
-"""Reusable bit-loading algorithms. (可复用的比特分配算法)"""
+"""Bit-loading algorithms: scan baseline and heap modification."""

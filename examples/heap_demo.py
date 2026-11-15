@@ -1,31 +1,25 @@
-"""Compare both allocators: python -m examples.heap_demo. (手算与对照)"""
+"""Scan and heap side by side on a three-tone hand example.
+
+Run from the repository root: python -m examples.heap_demo
+"""
 
 import numpy as np
 
-from src.allocators import allocate_scan
-from src.common import same_result
 from src.heap_allocator import allocate_heap
+from src.scan_allocator import allocate_scan
 
 
 def main():
-    """Show both results for two hand-solved cases. (只改变比特上限)"""
-    # With gap=1, initial prices are 1/g = [1, 3, 2]. (信道参数转价格)
+    # With gap = 1 the first-bit costs are 1 / g = [1, 3, 2].
     gains = np.array([1.0, 1.0 / 3.0, 0.5])
     for cap in (2, 1):
-        scan = allocate_scan(gains, energy_budget=10.0, bmax=cap)
-        heap = allocate_heap(gains, energy_budget=10.0, bmax=cap)
-
-        # Compare bits, exact remaining energy, total and stop reason.
-        # same_result returns True only if all four fields agree. (四项核对)
-        assert same_result(scan, heap), "Scan and heap results differ."
         print(f"\nBudget = 10.0, bit cap = {cap}")
-        for name, result in (("Scan", scan), ("Heap", heap)):
-            # tolist displays the NumPy allocation as a plain list. (显示分配)
+        for name, allocate in (("Scan", allocate_scan), ("Heap", allocate_heap)):
+            result = allocate(gains, energy_budget=10.0, bmax=cap)
             print(f"{name}: bits={result.bits.tolist()}, "
                   f"remaining={result.remaining_energy}, "
                   f"total_bits={result.total_bits}, "
                   f"stop_reason={result.stop_reason}")
-        print("All four fields match.")
 
 
 if __name__ == "__main__":
