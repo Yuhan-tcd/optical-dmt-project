@@ -12,5 +12,14 @@
       "src/common.py",
       "tests/test_scan.py"
     ]
+  },
+  "heap_stage": {
+    "date": "2026-11-15",
+    "repository": "https://github.com/Yuhan-tcd/optical-dmt-bit-loading",
+    "commit": "d503952b6660bc327d1160ba8091b0ad87d408c9",
+    "unchanged_files": ["src/heap_allocator.py"],
+    "adapted_files": {
+      "tests/test_heap.py": "Adds the two three-tone hand calculations to the existing contract and parity tests."
+    }
   }
 }

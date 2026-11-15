@@ -4,8 +4,8 @@ Course Track D project by Yuhan Su. The project compares a full scan and a
 min-heap for greedy bit allocation under an energy budget, with a synthetic
 optical discrete multitone (DMT) model as the communication context.
 
-The scan baseline, tests and example are available. The heap implementation and
-comparison experiments are the next stages.
+The scan and heap implementations, correctness tests and examples are available.
+Comparison experiments are the next stage.
 
 ## Setup
 
@@ -28,18 +28,21 @@ and saves an installation-check PNG under `.local/environment-check/`.
 
 ```sh
 python -m examples.scan_demo
+python -m examples.heap_demo
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-The example prints the allocation, remaining energy, total bits and stop reason
-for three small cases. The 12 tests cover hand calculations, input and budget
-boundaries, ties, 300 tiny exhaustive comparisons and floating-point checks.
-The GitHub workflow runs environment checks, these tests and the example.
+The examples print the allocation, remaining energy, total bits and stop reason.
+The heap example compares both methods on the two three-tone hand calculations.
+The 33 tests cover both implementations, including 300 tiny exhaustive cases per
+method, budget boundaries, ties, caps and exact agreement of all four outputs.
+The GitHub workflow runs environment checks, these tests and both examples.
 
 - `src/allocators.py`: scan allocation loop.
+- `src/heap_allocator.py`: heap allocation loop.
 - `src/common.py`: input checks, initialization and result fields.
-- `tests/test_scan.py`: correctness checks.
-- `examples/scan_demo.py`: runnable examples.
+- `tests/test_scan.py` and `tests/test_heap.py`: correctness and consistency checks.
+- `examples/scan_demo.py` and `examples/heap_demo.py`: runnable examples.
 
 ## Model and interface
 
@@ -51,7 +54,8 @@ energy_i(b) = (gap / g_i) * (2**b - 1)
 next_cost_i(b) = (gap / g_i) * 2**b
 ```
 
-Call `allocate_scan(g, energy_budget, gap=1.0, bmax=10)`.
+Call `allocate_scan(g, energy_budget, gap=1.0, bmax=10)` or
+`allocate_heap(g, energy_budget, gap=1.0, bmax=10)` with the same inputs.
 
 | Input | Meaning |
 | --- | --- |
@@ -66,9 +70,9 @@ cheapest eligible bit is unaffordable; unused energy can remain.
 
 Each round buys the cheapest eligible bit, takes the smaller index on exact ties,
 pays its current cost, then doubles that tone's next-bit cost. With N tones and B
-purchased bits, scan time is O(N(B+1)) and additional space is O(N). The planned
-heap maintains `(cost, index)` candidates with a time bound of
-O(N+B log(N+1)). Complete-call timings will include initialization.
+purchased bits, scan time is O(N(B+1)). The heap maintains `(cost, index)`
+candidates with time O(N+B log(N+1)); both use O(N) additional space.
+Complete-call timings will include initialization.
 
 ## Optical assumptions
 
@@ -91,4 +95,4 @@ are outside this model. Total bits are an allocation measure, not a measured Gb/
 
 [Source records](docs/IMPORTS.json) document code provenance.
 
-To finish: the heap, experiments, report and required contribution/assistance declaration.
+To finish: experiments, report and required contribution/assistance declaration.

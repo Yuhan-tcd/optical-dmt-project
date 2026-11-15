@@ -27,7 +27,9 @@ jobs:
         run: python -m pip check
       - name: Verify versions and noninteractive plotting
         run: python scripts/check_environment.py
-      - name: Run scan correctness tests
+      - name: Run scan and heap correctness tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Run the learning example
+      - name: Run the scan example
         run: python -m examples.scan_demo
+      - name: Run the heap comparison example
+        run: python -m examples.heap_demo
