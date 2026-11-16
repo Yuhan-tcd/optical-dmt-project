@@ -16,8 +16,9 @@ project did not need.
 - Ablation `heap_rebuild`: heap selection, but a full `heapify` after every bit
   instead of local `heappop`/`heappush` maintenance.
 - Split seeds: tests/smoke 1000, validation 2000, final test 3000.
-- Validation run (`configs/validation.json`, 10 cases per setting) was used only
-  to fix the protocol, before any test channel was run:
+- Validation run (`configs/validation.json`, 10 cases per setting, on a cloud
+  Linux machine during development) was used only to fix the protocol, before
+  any test channel was run:
   - heap-rebuild takes about 2 s per call at N = 4096, so the ablation is limited
     to N ≤ 1024 (64, 256, 1024 already show the trend);
   - the stress budget 1.0 N repeats the main run at N = 16384, so it is reused
@@ -27,6 +28,8 @@ project did not need.
 - Protocol fixed in `configs/final.json` before running the test split.
 - Final test run on the MacBook Air listed in the README (`configs/final.json`,
   committed in 7992bb6). Every heap and ablation run matched the scan exactly.
+  Heap speed-up over the scan: 6.7× at N = 64 and 39× at N = 16384; ablation
+  0.12× at N = 1024; heap 0.02× with B = 0 and 0.04× with B = 1.
   Unexpected result: the heap was already about 7× faster at N = 64, because
   the scan's per-round time at small N is mostly NumPy call overhead.
 - README reorganized: model and optimality argument, the change with its
