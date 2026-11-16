@@ -37,8 +37,8 @@ def initialize(g, energy_budget, gap, bmax):
     budget = float(energy_budget)
     if not np.isfinite(budget) or budget < 0:
         raise ValueError("energy_budget must be finite and nonnegative.")
-    if not gap >= 1:
-        raise ValueError("gap must be at least 1.")
+    if not (np.isfinite(gap) and gap >= 1):
+        raise ValueError("gap must be finite and at least 1.")
     if not isinstance(bmax, Integral) or bmax < 0:
         raise ValueError("bmax must be a nonnegative integer.")
 

@@ -5,6 +5,7 @@ Run from the repository root: python -m unittest discover -s tests -v
 
 from fractions import Fraction
 from itertools import product
+import math
 import random
 import unittest
 
@@ -94,7 +95,8 @@ class AllocatorTests(unittest.TestCase):
 
     def test_invalid_inputs(self):
         cases = [([], 1, 1, 4), ([0, 1], 1, 1, 4), ([1, np.nan], 1, 1, 4),
-                 ([1], -1, 1, 4), ([1], 1, 0.5, 4), ([1], 1, 1, -1),
+                 ([1], -1, 1, 4), ([1], 1, 0.5, 4), ([1], 1, np.inf, 4),
+                 ([1], 1, 1, -1),
                  ([1], 1, 1, 2.5)]
         for allocate in METHODS:
             for gains, budget, gap, cap in cases:
@@ -141,8 +143,12 @@ class AllocatorTests(unittest.TestCase):
                 self.assertEqual(heap.remaining_energy, scan.remaining_energy)
                 self.assertEqual(heap.total_bits, scan.total_bits)
                 self.assertEqual(heap.stop_reason, scan.stop_reason)
-                self.assertLessEqual(budget - heap.remaining_energy,
-                                     budget * (1 + 1e-12))
+                # Recompute the energy from the formula, not the loop's bookkeeping.
+                used = math.fsum((gap / gains * (2.0 ** heap.bits - 1)).tolist())
+                tolerance = 1e-12 * max(budget, 1.0)
+                self.assertLessEqual(used, budget + tolerance)
+                self.assertAlmostEqual(used + heap.remaining_energy, budget,
+                                       delta=tolerance)
 
 
 if __name__ == "__main__":
