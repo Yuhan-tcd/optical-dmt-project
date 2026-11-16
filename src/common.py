@@ -1,4 +1,4 @@
-"""Input checks, initial state and result type shared by both allocators."""
+"""Input checks, initial state and result type shared by all allocators."""
 
 from dataclasses import dataclass
 from numbers import Integral

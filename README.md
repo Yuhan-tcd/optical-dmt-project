@@ -20,6 +20,109 @@ synthetic optical intensity-modulated, directly detected (IM/DD) DMT links.
 | Main results | [`results/final/`](results/final) |
 | Progress log | [`docs/progress.md`](docs/progress.md) |
 
+## Model and interface
+
+Choose integer bits per data subcarrier to maximize their sum, subject to a total
+energy budget and a common per-tone bit cap:
+
+```text
+energy_i(b) = (gap / g_i) * (2**b - 1)
+next_cost_i(b) = (gap / g_i) * 2**b
+```
+
+Call `allocate_scan`, `allocate_heap` or `allocate_heap_rebuild` with the same
+inputs: `(g, energy_budget, gap=1.0, bmax=10)`.
+
+| Input | Meaning |
+| --- | --- |
+| `g` | Nonempty 1-D array of finite positive channel-to-noise ratios per unit transmitted energy |
+| `energy_budget` | Finite nonnegative energy allowance |
+| `gap` | Model gap parameter, at least 1 |
+| `bmax` | Nonnegative integer bit cap per tone |
+
+The result contains `bits`, `remaining_energy`, `total_bits` and `stop_reason`.
+The reason is `all_capped` when every tone is full, or `budget_exhausted` when the
+cheapest eligible bit is unaffordable; unused energy can remain.
+
+Each round buys the cheapest eligible bit, takes the smaller index on exact ties,
+pays its current cost, then doubles that tone's next-bit cost. With N tones and B
+purchased bits, scan time is O(N(B+1)) and heap time is O(N + B log N); both
+use O(N) additional space.
+
+Buying the cheapest bit each round is optimal for this model. Each extra bit on
+a tone costs twice the previous one, so a tone's costs only increase, and the
+k cheapest bits overall can always be bought in order. Greedy buying therefore
+reaches the largest bit count the budget allows, at the lowest energy for that
+count. The tests confirm this against exhaustive search on 300 small cases.
+
+DMT subcarriers sit at different electrical frequencies within one optical
+signal, so `g_i = |H(f_i)|**2 / noise_i` varies with frequency through
+bandwidth rolloff and dispersion notches (see [`src/data.py`](src/data.py)).
+The channel is assumed known at the transmitter, and the budget is normalized
+electrical-symbol energy.
+
+## The change: priority-queue selection
+
+Only step 2 of each round changes: finding the tone whose next bit is
+cheapest. The baseline compares the next-bit costs of all N tones with
+`np.argmin`, which takes Θ(N) time per round. The modification keeps one entry
+per tone, a `(next cost, tone index)` tuple, in a binary min-heap. The cheapest
+entry is at the top, so reading it takes O(1). After a purchase, only that
+tone's entry is removed, and if the tone is still below the cap it goes back
+in with its cost doubled, in O(log N). The cost model, buying rule, stopping
+rule and floating-point operations are unchanged.
+
+The two methods give identical results. Tuples compare by cost first and index
+second, so an exact cost tie goes to the lower index, as with `np.argmin`. Both
+methods also do the same subtractions and doublings in the same order, so on
+the same machine the remaining energy matches to the last bit.
+
+Both complexities were recorded with the heap implementation on 15 November:
+O(N(B+1)) for the scan and O(N + B log N) for the heap. The expected trade-off
+follows from them. The heap should be faster when many bits are bought on many
+tones, and its advantage should grow with N. It should be slower when the
+budget buys almost no bits (B = 0 or 1), because building the heap creates N
+Python tuples, an O(N) setup that a near-empty loop cannot pay back. The
+scan's setup is two small NumPy arrays.
+
+The heap also uses more memory: about 124 bytes per tone against 16 bytes for
+the scan, measured with `tracemalloc` at N = 16384. Both stay O(N).
+
+The ablation `heap_rebuild` tests where the speed-up comes from. It still takes
+the cheapest entry from the top of a heap, but after every purchase it rebuilds
+the whole heap with `heapify` instead of the local pop and push. Turning the
+change off entirely gives back the scan baseline. `heap_rebuild` turns off only
+the local update, so comparing it with the heap separates the effect of the
+data structure from the effect of updating one entry per round.
+
+A priority queue is a standard data structure (Cormen et al., *Introduction to
+Algorithms*, 4th ed., ch. 6; Python `heapq` documentation), and the Track D
+brief suggests using one for bit loading. The scan baseline was committed on
+its own on 14 November, before the heap was added on 15 November.
+
+## Main results
+
+On the test machine (see Setup), every heap and ablation run agreed exactly
+with the scan, and every run stayed within budget. With the standard budget the
+heap was faster than the scan at every size: 6.7× at N = 64, about 7–8× up
+to N = 1024, then 15× at N = 4096 and 39× at N = 16384 (geometric mean of 20
+paired cases; every 95% CI is narrower than ±0.3×). The early plateau is larger than the
+complexity argument alone predicts. At small N the scan's time per round is
+mostly the fixed overhead of each NumPy call rather than the O(N) search. Above
+N = 1024 the O(N) term starts to dominate and the speed-up rises.
+
+The ablation was slower than the scan at N = 256 (0.36×) and N = 1024 (0.12×),
+so the speed-up comes from updating one entry per round. In the stress sweep at
+N = 16384, the heap ran at 0.02× the scan's speed with B = 0 and 0.04× with
+B = 1, because its 1.2 ms setup dominates. With 0.001 N energy (B ≈ 664) it was
+already 6.4× faster.
+
+![Runtime and paired speed-up versus N](results/final/figures/runtime_vs_n.png)
+
+Full numbers are in [`results/final/summary.csv`](results/final/summary.csv);
+the stress and example figures are in
+[`results/final/figures/`](results/final/figures).
+
 ## Setup
 
 Final experiments were run on a MacBook Air (Mac17,3, Apple M5, 16 GB RAM),
@@ -31,6 +134,9 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
+
+On Windows PowerShell, use `py -3.12 -m venv .venv` and
+`.venv\Scripts\Activate.ps1` instead (not tested).
 
 ## Run the examples and tests
 
@@ -72,13 +178,21 @@ Each run writes to `results/<config name>/` (created automatically):
 
 Only `results/final/` is committed; smoke and validation outputs are ignored.
 
+Allocations are deterministic: the same config gives the same bits on every
+run. On another operating system the channel values can differ in the last
+floating-point digit, because maths libraries round differently, which moves
+the remaining energy by about 1e-15 of the budget. Runtimes change between
+machines and runs, so compare speed-up ratios rather than milliseconds.
+
 ## Experimental protocol
 
 - **Data.** Each case is one synthetic channel: `g_i` from first-order rolloff,
   chromatic-dispersion power fading `eps + (1 - eps) cos^2(pi lambda^2 D L f^2 / c)`
   with a −30 dB synthetic notch floor, and Gaussian noise ripple in dB
-  (standard deviation 1 dB), over a fixed 0–25 GHz band. Per case, f3dB ∈ [8, 20] GHz, fibre length L ∈ [5, 40] km and
-  low-frequency SNR ∈ [20, 30] dB are drawn at random. Gap 9.8 dB, bit cap 8.
+  (standard deviation 1 dB), over a fixed 0–25 GHz band. Per case, f3dB ∈
+  [8, 20] GHz, fibre length L ∈ [5, 40] km and low-frequency SNR ∈ [20, 30] dB
+  are drawn at random. Gap 9.8 dB, bit cap 8. The example figure shows test
+  case 0 at N = 256, fixed in the config before the run.
 - **Splits.** Seeds are `[split, N, case]` with split 1000 for tests and smoke,
   2000 for validation and 3000 for the final test. Bit loading has no trained
   parameters; the validation run only fixed the size grid, repeats, ablation
@@ -105,44 +219,12 @@ Only `results/final/` is committed; smoke and validation outputs are ignored.
   vectorized NumPy, the heap is pure Python `heapq`. At small N the scan's
   per-round cost is mostly fixed NumPy call overhead, not the O(N) search.
 - When very few bits are bought, building the heap costs more than it saves.
-
-## Model and interface
-
-Choose integer bits per data subcarrier to maximize their sum, subject to a total
-energy budget and a common per-tone bit cap:
-
-```text
-energy_i(b) = (gap / g_i) * (2**b - 1)
-next_cost_i(b) = (gap / g_i) * 2**b
-```
-
-Call `allocate_scan`, `allocate_heap` or `allocate_heap_rebuild` with the same
-inputs: `(g, energy_budget, gap=1.0, bmax=10)`.
-
-| Input | Meaning |
-| --- | --- |
-| `g` | Nonempty 1-D array of finite positive channel-to-noise ratios per unit transmitted energy |
-| `energy_budget` | Finite nonnegative energy allowance |
-| `gap` | Model gap parameter, at least 1 |
-| `bmax` | Nonnegative integer bit cap per tone |
-
-The result contains `bits`, `remaining_energy`, `total_bits` and `stop_reason`.
-The reason is `all_capped` when every tone is full, or `budget_exhausted` when the
-cheapest eligible bit is unaffordable; unused energy can remain.
-
-Each round buys the cheapest eligible bit, takes the smaller index on exact ties,
-pays its current cost, then doubles that tone's next-bit cost. With N tones and B
-purchased bits, scan time is O(N(B+1)). The heap maintains `(cost, index)`
-candidates with time O(N + B log N); both use O(N) additional space.
-
-## Optical assumptions
-
-DMT subcarriers occupy different electrical modulation frequencies within an
-optical signal. The simplified equivalent channel uses
-`g_i = abs(H_eq(f_i))**2 / noise_variance_i`, allowing frequency rolloff or local
-dips. Inputs are synthetic; N counts data subcarriers and the budget is normalized
-electrical-symbol energy. Full waveforms, clipping, fibre nonlinearity and BER
-are outside this model. Total bits are an allocation measure, not a measured Gb/s rate.
+- Speed-up ratios depend on the machine and Python version, so the numbers
+  above hold for the listed Mac; the ranking of the methods is the result to
+  compare.
+- Timing pauses garbage collection, as Python's `timeit` does. The heap
+  creates a new tuple every round, so with garbage collection running it would
+  be slightly slower than measured.
 
 ## References
 
@@ -159,6 +241,8 @@ are outside this model. Total bits are an allocation measure, not a measured Gb/
   the small-signal IM/DD response `H1(f) = 2*cos(pi*lambda**2*D*L*f**2/c)`.
   Squaring its DC-normalized magnitude gives the dispersion `cos²` power
   factor used in this project.
+- T. H. Cormen, C. E. Leiserson, R. L. Rivest and C. Stein, *Introduction to
+  Algorithms*, 4th ed., MIT Press, 2022, ch. 6 (heaps and priority queues).
 - [Python 3.12 heapq documentation](https://docs.python.org/3.12/library/heapq.html).
 
 ## Contribution and assistance declaration

@@ -25,3 +25,9 @@ project did not need.
     was added to locate where the heap starts to win;
   - repeats = 5 after one warm-up, 20 paired cases per setting.
 - Protocol fixed in `configs/final.json` before running the test split.
+- Final test run on the MacBook Air listed in the README (`configs/final.json`,
+  committed in 7992bb6). Every heap and ablation run matched the scan exactly.
+  Unexpected result: the heap was already about 7× faster at N = 64, because
+  the scan's per-round time at small N is mostly NumPy call overhead.
+- README reorganized: model and optimality argument, the change with its
+  expected trade-off and attribution, and a summary of the main results.
