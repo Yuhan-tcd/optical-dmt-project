@@ -22,7 +22,9 @@ synthetic optical intensity-modulated, directly detected (IM/DD) DMT links.
 
 ## Setup
 
-Tested with Python 3.12 on macOS arm64. Run from the repository root:
+Final experiments were run on a MacBook Air (Mac17,3, Apple M5, 16 GB RAM),
+macOS 27.0.1 (arm64), with Python 3.12.14, NumPy 2.5.3 and Matplotlib 3.11.2.
+The Mac was connected to AC power. Run from the repository root:
 
 ```sh
 python3.12 -m venv .venv
@@ -50,8 +52,11 @@ finishes in a few seconds.
 
 ```sh
 python run_experiments.py --config configs/smoke.json   # quick check, under 1 minute
-python run_experiments.py --config configs/final.json   # full comparison, about 5 minutes
+python run_experiments.py --config configs/final.json   # full comparison, measured 189.8 seconds
 ```
+
+The final command time above includes startup and figure generation on the
+listed Mac. The runner records 189.2 seconds before plotting in `run_info.json`.
 
 Each run writes to `results/<config name>/` (created automatically):
 
@@ -60,7 +65,7 @@ Each run writes to `results/<config name>/` (created automatically):
 - `summary.csv`: per size, budget condition and method, with the paired
   speed-up versus scan and its 95% confidence interval.
 - `representative.csv` and `run_info.json`: the example channel, the config,
-  package versions, machine and total run time.
+  package versions, platform and pre-plotting run time.
 - `figures/example_channel.png`, `figures/runtime_vs_n.png`,
   `figures/stress_budget.png`, drawn only from the CSV files.
   `python make_figures.py results/final` redraws them.
@@ -71,8 +76,8 @@ Only `results/final/` is committed; smoke and validation outputs are ignored.
 
 - **Data.** Each case is one synthetic channel: `g_i` from first-order rolloff,
   chromatic-dispersion power fading `eps + (1 - eps) cos^2(pi lambda^2 D L f^2 / c)`
-  with a −30 dB synthetic notch floor, and ±1 dB noise ripple, over a fixed
-  0–25 GHz band. Per case, f3dB ∈ [8, 20] GHz, fibre length L ∈ [5, 40] km and
+  with a −30 dB synthetic notch floor, and Gaussian noise ripple in dB
+  (standard deviation 1 dB), over a fixed 0–25 GHz band. Per case, f3dB ∈ [8, 20] GHz, fibre length L ∈ [5, 40] km and
   low-frequency SNR ∈ [20, 30] dB are drawn at random. Gap 9.8 dB, bit cap 8.
 - **Splits.** Seeds are `[split, N, case]` with split 1000 for tests and smoke,
   2000 for validation and 3000 for the final test. Bit loading has no trained
@@ -147,6 +152,13 @@ are outside this model. Total bits are an allocation measure, not a measured Gb/
 - N. Eiselt et al., *Performance Comparison of 112-Gb/s DMT, Nyquist PAM4, and
   Partial-Response PAM4 for Future 5G Ethernet-Based Fronthaul Architecture*, 2018.
   [DOI](https://doi.org/10.1109/JLT.2018.2790579). Optical background.
+- Y. Zhu, X. Miao, Q. Wu, L. Yin, and W. Hu, *Imbalanced Mach-Zehnder
+  Modulator for Fading Suppression in Dispersion-Uncompensated Direct Detection
+  System*, Electronics 10(22), 2866 (2021).
+  [DOI](https://doi.org/10.3390/electronics10222866). Section 2.1, Eq. (4), gives
+  the small-signal IM/DD response `H1(f) = 2*cos(pi*lambda**2*D*L*f**2/c)`.
+  Squaring its DC-normalized magnitude gives the dispersion `cos²` power
+  factor used in this project.
 - [Python 3.12 heapq documentation](https://docs.python.org/3.12/library/heapq.html).
 
 ## Contribution and assistance declaration
