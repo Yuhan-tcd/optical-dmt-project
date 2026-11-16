@@ -19,6 +19,7 @@ import platform
 import sys
 import time
 
+import matplotlib
 import numpy as np
 
 from make_figures import make_figures
@@ -168,8 +169,9 @@ def main():
                             g, bits)])
 
     info = {"config": config, "python": platform.python_version(),
-            "numpy": np.__version__, "platform": platform.platform(),
-            "processor": platform.processor() or platform.machine(),
+            "numpy": np.__version__, "matplotlib": matplotlib.__version__,
+            "platform": platform.platform(), "machine": platform.machine(),
+            "processor": platform.processor(),
             "command": " ".join(sys.argv), "run_time_s": round(time.perf_counter() - start, 1)}
     (out / "run_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     make_figures(out)

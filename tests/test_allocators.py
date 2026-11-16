@@ -14,6 +14,7 @@ import numpy as np
 from src.ablation import allocate_heap_rebuild
 from src.data import make_channel
 from src.heap_allocator import allocate_heap
+from src.metrics import energy_used, paired_speedup
 from src.scan_allocator import allocate_scan
 
 METHODS = (allocate_scan, allocate_heap, allocate_heap_rebuild)
@@ -191,6 +192,30 @@ class ChannelTests(unittest.TestCase):
             scan = allocate_scan(g, 256.0, 9.55, 8)
             for allocate in METHODS[1:]:
                 np.testing.assert_array_equal(allocate(g, 256.0, 9.55, 8).bits, scan.bits)
+
+
+
+class MetricsTests(unittest.TestCase):
+    """Checks on the energy formula and the paired speed-up statistic."""
+
+    def test_energy_used_matches_hand_value(self):
+        # (1/1)(2**2 - 1) + (3/1)(2**1 - 1) = 3 + 3 = 6 with gap 1, g = [1, 1/3].
+        self.assertEqual(energy_used([1.0, 1 / 3], np.array([2, 1]), 1.0), 6.0)
+
+    def test_constant_ratio_gives_exact_speedup_and_ci(self):
+        baseline = [2.0, 4.0, 6.0, 8.0]
+        method = [1.0, 2.0, 3.0, 4.0]
+        mean, low, high = paired_speedup(baseline, method, resamples=1000, seed=0)
+        for value in (mean, low, high):
+            self.assertAlmostEqual(value, 2.0)
+
+    def test_ci_contains_geometric_mean(self):
+        rng = np.random.default_rng(1)
+        baseline = rng.uniform(1, 2, size=20)
+        method = baseline / rng.uniform(3, 5, size=20)
+        mean, low, high = paired_speedup(baseline, method, resamples=2000, seed=0)
+        self.assertTrue(low <= mean <= high)
+        self.assertTrue(3 < low and high < 5)
 
 
 if __name__ == "__main__":
