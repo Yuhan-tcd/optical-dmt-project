@@ -11,10 +11,14 @@ import unittest
 
 import numpy as np
 
+from src.ablation import allocate_heap_rebuild
+from src.data import make_channel
 from src.heap_allocator import allocate_heap
 from src.scan_allocator import allocate_scan
 
-METHODS = (allocate_scan, allocate_heap)
+METHODS = (allocate_scan, allocate_heap, allocate_heap_rebuild)
+CHANNEL = {"max_freq_ghz": 25.0, "f3db_ghz": [8.0, 20.0], "fibre_km": [5.0, 40.0],
+           "snr0_db": [20.0, 30.0], "notch_floor_db": 30.0, "noise_ripple_db": 1.0}
 
 
 def exact_energy(gains, bits, gap):
@@ -124,7 +128,7 @@ class AllocatorTests(unittest.TestCase):
                     self.assertEqual(result.total_bits, best_bits)
                     self.assertEqual(exact_energy(gains, result.bits, gap), best_energy)
 
-    def test_scan_and_heap_agree_on_random_cases(self):
+    def test_methods_agree_on_random_cases(self):
         """Same bits, energy, count and stop reason on continuous and tied gains."""
         rng = np.random.default_rng(7404)
         for case in range(200):
@@ -138,17 +142,55 @@ class AllocatorTests(unittest.TestCase):
             budget = float(rng.choice([0.5, 3.0, 30.0])) * n
             with self.subTest(case=case, n=n, cap=cap):
                 scan = allocate_scan(gains, budget, gap, cap)
+                for allocate in METHODS[1:]:
+                    other = allocate(gains, budget, gap, cap)
+                    np.testing.assert_array_equal(other.bits, scan.bits)
+                    self.assertEqual(other.remaining_energy, scan.remaining_energy)
+                    self.assertEqual(other.total_bits, scan.total_bits)
+                    self.assertEqual(other.stop_reason, scan.stop_reason)
                 heap = allocate_heap(gains, budget, gap, cap)
-                np.testing.assert_array_equal(heap.bits, scan.bits)
-                self.assertEqual(heap.remaining_energy, scan.remaining_energy)
-                self.assertEqual(heap.total_bits, scan.total_bits)
-                self.assertEqual(heap.stop_reason, scan.stop_reason)
                 # Recompute the energy from the formula, not the loop's bookkeeping.
                 used = math.fsum((gap / gains * (2.0 ** heap.bits - 1)).tolist())
                 tolerance = 1e-12 * max(budget, 1.0)
                 self.assertLessEqual(used, budget + tolerance)
                 self.assertAlmostEqual(used + heap.remaining_energy, budget,
                                        delta=tolerance)
+
+
+
+class ChannelTests(unittest.TestCase):
+    """Checks on the synthetic channel generator."""
+
+    def test_shape_positive_and_finite(self):
+        for n in (1, 64, 4096):
+            g, _ = make_channel(n, [1000, n, 0], CHANNEL)
+            self.assertEqual(g.shape, (n,))
+            self.assertTrue(np.all(np.isfinite(g)) and np.all(g > 0))
+
+    def test_same_seed_same_channel_different_split_different_channel(self):
+        a, _ = make_channel(256, [1000, 256, 0], CHANNEL)
+        b, _ = make_channel(256, [1000, 256, 0], CHANNEL)
+        c, _ = make_channel(256, [2000, 256, 0], CHANNEL)
+        np.testing.assert_array_equal(a, b)
+        self.assertFalse(np.array_equal(a, c))
+
+    def test_notch_floor_and_rolloff(self):
+        # Without ripple, g never drops below snr0 * rolloff * eps, and the
+        # largest g is at the lowest frequency for a short fibre.
+        channel = dict(CHANNEL, noise_ripple_db=0.0, fibre_km=[1.0, 1.0])
+        g, params = make_channel(512, [1000, 512, 1], channel)
+        f = np.arange(1, 513) / 512 * 25.0
+        floor = (10 ** (params["snr0_db"] / 10) / (1 + (f / params["f3db_ghz"]) ** 2)
+                 * 10 ** (-3.0))
+        self.assertTrue(np.all(g >= floor * (1 - 1e-12)))
+        self.assertEqual(int(np.argmax(g)), 0)
+
+    def test_allocators_agree_on_generated_channels(self):
+        for case in range(5):
+            g, _ = make_channel(256, [1000, 256, case], CHANNEL)
+            scan = allocate_scan(g, 256.0, 9.55, 8)
+            for allocate in METHODS[1:]:
+                np.testing.assert_array_equal(allocate(g, 256.0, 9.55, 8).bits, scan.bits)
 
 
 if __name__ == "__main__":
