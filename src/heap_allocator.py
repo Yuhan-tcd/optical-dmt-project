@@ -9,6 +9,18 @@ import heapq
 from src.common import AllocationResult, initialize
 
 
+def setup_heap(g, energy_budget, gap, bmax):
+    """Check inputs and build the heap of (first-bit cost, index), one per tone.
+
+    Returns bits (N,), the heap list, the budget and the cap. Shared by
+    allocate_heap and the ablation, and timed on its own in the experiments.
+    """
+    bits, costs, remaining, cap = initialize(g, energy_budget, gap, bmax)
+    heap = [(float(cost), i) for i, cost in enumerate(costs)] if cap > 0 else []
+    heapq.heapify(heap)
+    return bits, heap, remaining, cap
+
+
 def allocate_heap(g, energy_budget, gap=1.0, bmax=10):
     """Same inputs and outputs as allocate_scan, using a priority queue.
 
@@ -16,9 +28,7 @@ def allocate_heap(g, energy_budget, gap=1.0, bmax=10):
     so exact cost ties also go to the lower index.
     Time O(N + B log N) for B purchased bits; extra space O(N).
     """
-    bits, costs, remaining, cap = initialize(g, energy_budget, gap, bmax)
-    heap = [(float(cost), i) for i, cost in enumerate(costs)] if cap > 0 else []
-    heapq.heapify(heap)
+    bits, heap, remaining, cap = setup_heap(g, energy_budget, gap, bmax)
     total_bits = 0
     stop_reason = "all_capped"
 

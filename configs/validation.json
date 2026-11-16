@@ -1,0 +1,52 @@
+{
+  "name": "validation",
+  "split_seed": 2000,
+  "sizes": [
+    64,
+    256,
+    1024,
+    4096,
+    16384
+  ],
+  "cases_per_setting": 10,
+  "repeats": 5,
+  "ablation_max_n": 4096,
+  "stress": {
+    "n": 16384,
+    "conditions": [
+      "zero",
+      "one_bit",
+      0.01,
+      0.1,
+      1.0,
+      4.0
+    ]
+  },
+  "channel": {
+    "max_freq_ghz": 25.0,
+    "f3db_ghz": [
+      8.0,
+      20.0
+    ],
+    "fibre_km": [
+      5.0,
+      40.0
+    ],
+    "snr0_db": [
+      20.0,
+      30.0
+    ],
+    "notch_floor_db": 30.0,
+    "noise_ripple_db": 1.0
+  },
+  "gap_db": 9.8,
+  "bmax": 8,
+  "energy_per_tone": 1.0,
+  "warmup": 1,
+  "bootstrap_resamples": 10000,
+  "bootstrap_seed": 12345,
+  "representative": {
+    "n": 256,
+    "case": 0
+  }
+}

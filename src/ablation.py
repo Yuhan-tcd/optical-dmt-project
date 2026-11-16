@@ -8,7 +8,8 @@ updating one candidate instead of all of them.
 
 import heapq
 
-from src.common import AllocationResult, initialize
+from src.common import AllocationResult
+from src.heap_allocator import setup_heap
 
 
 def allocate_heap_rebuild(g, energy_budget, gap=1.0, bmax=10):
@@ -16,9 +17,7 @@ def allocate_heap_rebuild(g, energy_budget, gap=1.0, bmax=10):
 
     Time O(N(B+1)) for B purchased bits; extra space O(N).
     """
-    bits, costs, remaining, cap = initialize(g, energy_budget, gap, bmax)
-    heap = [(float(cost), i) for i, cost in enumerate(costs)] if cap > 0 else []
-    heapq.heapify(heap)
+    bits, heap, remaining, cap = setup_heap(g, energy_budget, gap, bmax)
     total_bits = 0
     stop_reason = "all_capped"
 

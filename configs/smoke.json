@@ -1,0 +1,49 @@
+{
+  "name": "smoke",
+  "split_seed": 1000,
+  "sizes": [
+    64,
+    256,
+    1024
+  ],
+  "cases_per_setting": 5,
+  "repeats": 3,
+  "ablation_max_n": 1024,
+  "stress": {
+    "n": 1024,
+    "conditions": [
+      "zero",
+      "one_bit",
+      0.1,
+      1.0,
+      4.0
+    ]
+  },
+  "channel": {
+    "max_freq_ghz": 25.0,
+    "f3db_ghz": [
+      8.0,
+      20.0
+    ],
+    "fibre_km": [
+      5.0,
+      40.0
+    ],
+    "snr0_db": [
+      20.0,
+      30.0
+    ],
+    "notch_floor_db": 30.0,
+    "noise_ripple_db": 1.0
+  },
+  "gap_db": 9.8,
+  "bmax": 8,
+  "energy_per_tone": 1.0,
+  "warmup": 1,
+  "bootstrap_resamples": 10000,
+  "bootstrap_seed": 12345,
+  "representative": {
+    "n": 256,
+    "case": 0
+  }
+}
