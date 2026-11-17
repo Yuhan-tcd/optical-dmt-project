@@ -56,3 +56,12 @@ project did not need.
 - Expected from the validation timing: the plain-Python scan beats the NumPy
   scan at N = 16, and the heap's speed-up over it grows steadily with N.
 - The original `results/final` run is unchanged.
+- First run of the implementation config used Python 3.14 by mistake: the
+  project `.venv` had been created at an older folder path, so activating it
+  fell back to another Python. The venv was rebuilt with Python 3.12.14 and
+  the config was run again unchanged; only that run is committed.
+- Result (`results/implementation`): every run matched the NumPy scan. The
+  plain-Python scan was 4.4× faster than the NumPy scan at N = 16 and 1.6× at
+  N = 64, then slower from N = 256 (0.48×) to N = 4096 (0.062×). The heap's
+  speed-up over the plain-Python scan rose from 1.4× at N = 16 to 236× at
+  N = 4096, against 6.0× to 14.7× over the NumPy scan.
