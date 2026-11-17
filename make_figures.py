@@ -2,7 +2,9 @@
 
 Usage: python make_figures.py results/final
 Writes figures/example_channel.png, figures/runtime_vs_n.png and
-figures/stress_budget.png inside that results directory. Every plotted number
+figures/stress_budget.png inside that results directory, and
+figures/implementation_control.png when the plain-Python scan was run. Each
+figure is skipped when its data are not in the results. Every plotted number
 is read from the CSV files written by run_experiments.py.
 """
 
@@ -15,10 +17,12 @@ import matplotlib
 matplotlib.use("Agg")  # Save files only; no window.
 import matplotlib.pyplot as plt  # noqa: E402
 
-COLORS = {"scan": "#2a78d6", "heap": "#eb6834", "heap_rebuild": "#1baf7a"}
-MARKERS = {"scan": "o", "heap": "s", "heap_rebuild": "^"}
+COLORS = {"scan": "#2a78d6", "heap": "#eb6834", "heap_rebuild": "#1baf7a",
+          "scan_python": "#c2408f"}
+MARKERS = {"scan": "o", "heap": "s", "heap_rebuild": "^", "scan_python": "D"}
 LABELS = {"scan": "scan (baseline)", "heap": "heap (modified)",
-          "heap_rebuild": "heap-rebuild (ablation)"}
+          "heap_rebuild": "heap-rebuild (ablation)",
+          "scan_python": "scan, plain Python (control)"}
 TEXT = "#52514c"
 
 
@@ -125,15 +129,59 @@ def stress_figure(out, summary):
     plt.close(fig)
 
 
+def implementation_figure(out, summary):
+    """NumPy scan, plain-Python scan and heap: time and heap speed-ups versus N.
+
+    summary: summary.csv rows. Saves implementation_control.png. Skipped when
+    the plain-Python scan was not run.
+    """
+    main = [r for r in summary if r["experiment"] == "main"]
+    if not any(r["method"] == "scan_python" for r in main):
+        return
+    fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
+    for method in ("scan", "scan_python", "heap"):
+        rows = sorted((r for r in main if r["method"] == method), key=lambda r: int(r["n"]))
+        left.plot([int(r["n"]) for r in rows],
+                  [float(r["median_call_s"]) * 1e3 for r in rows], color=COLORS[method],
+                  marker=MARKERS[method], markersize=8, linewidth=2, label=LABELS[method])
+    heap = sorted((r for r in main if r["method"] == "heap"
+                   and r["speedup_vs_scan_python"] != "NA"), key=lambda r: int(r["n"]))
+    n = [int(r["n"]) for r in heap]
+    for reference, key, low, high in (("scan", "speedup_vs_scan", "speedup_ci_low",
+                                       "speedup_ci_high"),
+                                      ("scan_python", "speedup_vs_scan_python",
+                                       "python_ci_low", "python_ci_high")):
+        speed = [float(r[key]) for r in heap]
+        right.errorbar(n, speed, yerr=[[s - float(r[low]) for s, r in zip(speed, heap)],
+                                       [float(r[high]) - s for s, r in zip(speed, heap)]],
+                       color=COLORS[reference], marker=MARKERS[reference], markersize=8,
+                       linewidth=2, capsize=4, label=f"heap vs {LABELS[reference]}")
+    left.set(xscale="log", yscale="log", xlabel="Number of subcarriers N",
+             ylabel="Median time per call (ms)")
+    left.set_title("Runtime, including setup", loc="left")
+    left.legend(frameon=False)
+    right.axhline(1.0, color=TEXT, linewidth=1, linestyle="--")
+    right.set(xscale="log", yscale="log", xlabel="Number of subcarriers N",
+              ylabel="Heap speed-up (×)")
+    right.set_title("Heap speed-up by reference, ± 95% CI", loc="left")
+    right.legend(frameon=False)
+    for axis in (left, right):
+        style(axis)
+    fig.savefig(out / "implementation_control.png", dpi=150)
+    plt.close(fig)
+
+
 def make_figures(out):
     """Draw all three figures from the CSV files in results directory `out`."""
     out = Path(out)
     figures = out / "figures"
     figures.mkdir(exist_ok=True)
     summary = read_csv(out / "summary.csv")
-    example_figure(figures, read_csv(out / "representative.csv"))
+    if (out / "representative.csv").exists():
+        example_figure(figures, read_csv(out / "representative.csv"))
     runtime_figure(figures, summary)
     stress_figure(figures, summary)
+    implementation_figure(figures, summary)
 
 
 if __name__ == "__main__":

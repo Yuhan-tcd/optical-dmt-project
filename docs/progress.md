@@ -42,3 +42,17 @@ project did not need.
 - `run_experiments.py` now prints a short comparison table at the end. This
   only adds output; the committed final results are unchanged.
 - Docstrings for the remaining helper functions.
+
+## 17 Nov 2026 — implementation control
+- Added `scan_python` (`src/scan_python.py`): the baseline scan with a plain
+  Python loop for the search. The heap is plain Python too, so comparing the
+  two separates O(log N) selection from NumPy-versus-Python constant costs.
+- Supplementary experiment `configs/implementation.json` on a fresh split
+  (seed 4000, never used before): N ∈ {16, 64, 256, 1024, 4096}, 20 paired
+  cases, no stress or ablation. Sizes were chosen by timing a few validation
+  channels (seed 2000): N = 16 shows where NumPy's per-call cost exceeds the
+  scan itself, and N = 16384 is left out because the plain-Python scan takes
+  tens of seconds per call there. Fixed before running seed 4000.
+- Expected from the validation timing: the plain-Python scan beats the NumPy
+  scan at N = 16, and the heap's speed-up over it grows steadily with N.
+- The original `results/final` run is unchanged.
