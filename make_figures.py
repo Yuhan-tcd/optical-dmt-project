@@ -23,11 +23,13 @@ TEXT = "#52514c"
 
 
 def read_csv(path):
+    """Return the rows of a CSV file as a list of dicts (values are strings)."""
     with open(path, newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
 
 def style(axis):
+    """Light grid, no top/right frame, grey tick labels."""
     axis.grid(True, color="#e4e3df", linewidth=0.8)
     axis.set_axisbelow(True)
     for side in ("top", "right"):
@@ -36,6 +38,10 @@ def style(axis):
 
 
 def example_figure(out, rows):
+    """g in dB and allocated bits per subcarrier for the representative channel.
+
+    rows: representative.csv rows (freq_ghz, g_db, bits). Saves example_channel.png.
+    """
     f = [float(r["freq_ghz"]) for r in rows]
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(7, 4.6), sharex=True,
                                       layout="constrained")
@@ -52,6 +58,10 @@ def example_figure(out, rows):
 
 
 def runtime_figure(out, summary):
+    """Median call time and paired speed-up (with 95% CI) versus N, main run.
+
+    summary: summary.csv rows. Saves runtime_vs_n.png.
+    """
     main = [r for r in summary if r["experiment"] == "main"]
     fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
     for method in COLORS:
@@ -84,6 +94,11 @@ def runtime_figure(out, summary):
 
 
 def stress_figure(out, summary):
+    """Heap speed-up versus budget at the stress size, with 95% CI.
+
+    summary: summary.csv rows; the standard-budget point comes from the main
+    run at the same N. Saves stress_budget.png.
+    """
     rows = [r for r in summary if r["experiment"] == "stress" and r["method"] == "heap"]
     if not rows:
         return
@@ -111,6 +126,7 @@ def stress_figure(out, summary):
 
 
 def make_figures(out):
+    """Draw all three figures from the CSV files in results directory `out`."""
     out = Path(out)
     figures = out / "figures"
     figures.mkdir(exist_ok=True)

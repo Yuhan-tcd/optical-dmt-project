@@ -122,7 +122,27 @@ def summarize(rows, config):
     return summary
 
 
+def print_summary(summary):
+    """Print one line per size/condition: times, heap speed-up and agreement.
+
+    summary: rows from summarize(). Shows both methods at a glance after a run.
+    """
+    by_key = {(r["experiment"], r["n"], r["condition"], r["method"]): r for r in summary}
+    print(f"\n{'experiment':<10}{'N':>7}{'budget':>9}{'bits':>8}{'scan ms':>10}"
+          f"{'heap ms':>10}{'speed-up (95% CI)':>22}{'agree':>7}")
+    for (experiment, n, condition, method), heap in by_key.items():
+        if method != "heap":
+            continue
+        scan = by_key[(experiment, n, condition, "scan")]
+        speedup = (f"{heap['speedup_vs_scan']:.2f}× [{heap['speedup_ci_low']:.2f}, "
+                   f"{heap['speedup_ci_high']:.2f}]")
+        print(f"{experiment:<10}{n:>7}{condition!s:>9}{heap['mean_bits']:>8.0f}"
+              f"{scan['median_call_s'] * 1e3:>10.3f}{heap['median_call_s'] * 1e3:>10.3f}"
+              f"{speedup:>22}{heap['agreement_rate']:>7.0%}")
+
+
 def write_csv(path, rows):
+    """Write a list of dicts to a CSV file, one column per key of the first row."""
     with open(path, "w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -130,6 +150,7 @@ def write_csv(path, rows):
 
 
 def main():
+    """Read the config named on the command line, run everything, save outputs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", required=True, help="path to a JSON config")
     config_path = Path(parser.parse_args().config)
@@ -147,7 +168,7 @@ def main():
             rows += run_case("main", n, case, config["energy_per_tone"], methods, config, gap)
         print(f"main  N={n:>6}: done ({time.perf_counter() - start:.0f} s)")
 
-    # Stress: largest size, from no bits bought to a large budget.
+    # Stress: one large size, with the budget conditions listed in the config.
     stress = config["stress"]
     for condition in stress["conditions"]:
         for case in range(config["cases_per_setting"]):
@@ -155,8 +176,9 @@ def main():
                              config, gap)
         print(f"stress {condition!s:>8}: done ({time.perf_counter() - start:.0f} s)")
 
+    summary = summarize(rows, config)
     write_csv(out / "cases.csv", rows)
-    write_csv(out / "summary.csv", summarize(rows, config))
+    write_csv(out / "summary.csv", summary)
 
     # Representative channel for the example figure.
     rep = config["representative"]
@@ -175,7 +197,8 @@ def main():
             "command": " ".join(sys.argv), "run_time_s": round(time.perf_counter() - start, 1)}
     (out / "run_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     make_figures(out)
-    print(f"Saved results and figures in {out}/ ({info['run_time_s']} s)")
+    print_summary(summary)
+    print(f"\nSaved results and figures in {out}/ ({info['run_time_s']} s)")
 
 
 if __name__ == "__main__":

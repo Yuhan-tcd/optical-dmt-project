@@ -34,3 +34,11 @@ project did not need.
   the scan's per-round time at small N is mostly NumPy call overhead.
 - README reorganized: model and optimality argument, the change with its
   expected trade-off and attribution, and a summary of the main results.
+
+## 17 Nov 2026 — review fixes
+- README: meaning and chosen values of gap, bmax and budget; the known-channel
+  assumption and when it fails; the difference between code correctness and
+  model validity; no interactive interface.
+- `run_experiments.py` now prints a short comparison table at the end. This
+  only adds output; the committed final results are unchanged.
+- Docstrings for the remaining helper functions.

@@ -37,8 +37,13 @@ inputs: `(g, energy_budget, gap=1.0, bmax=10)`.
 | --- | --- |
 | `g` | Nonempty 1-D array of finite positive channel-to-noise ratios per unit transmitted energy |
 | `energy_budget` | Finite nonnegative energy allowance |
-| `gap` | Model gap parameter, at least 1 |
+| `gap` | SNR gap (linear, at least 1): how far uncoded QAM at the target error rate sits from capacity |
 | `bmax` | Nonnegative integer bit cap per tone |
+
+The experiments use gap = 9.8 dB (9.55 linear), the usual value for uncoded
+QAM at a symbol error rate of about 1e-7, and bmax = 8 bits (256-QAM at most).
+The budget is 1 energy unit per tone, which loads about 3 bits per tone on
+average on these channels.
 
 The result contains `bits`, `remaining_energy`, `total_bits` and `stop_reason`.
 The reason is `all_capped` when every tone is full, or `budget_exhausted` when the
@@ -161,6 +166,10 @@ python run_experiments.py --config configs/smoke.json   # quick check, under 1 m
 python run_experiments.py --config configs/final.json   # full comparison, measured 189.8 seconds
 ```
 
+Both commands end by printing one line per size and budget condition: mean
+bits, median scan and heap times, the heap's paired speed-up with its 95% CI,
+and the share of cases where the heap matched the scan exactly.
+
 The final command time above includes startup and figure generation on the
 listed Mac. The runner records 189.2 seconds before plotting in `run_info.json`.
 
@@ -177,6 +186,9 @@ Each run writes to `results/<config name>/` (created automatically):
   `python make_figures.py results/final` redraws them.
 
 Only `results/final/` is committed; smoke and validation outputs are ignored.
+
+There is no interactive interface. All figures come from the saved CSV files
+through `make_figures.py`, which `run_experiments.py` calls at the end.
 
 Allocations are deterministic: the same config gives the same bits on every
 run. On another operating system the channel values can differ in the last
@@ -215,6 +227,13 @@ machines and runs, so compare speed-up ratios rather than milliseconds.
 
 - Synthetic channels with ideal channel knowledge; no waveforms, clipping,
   fibre nonlinearity or BER. Total bits are an allocation measure, not Gb/s.
+- The model assumes the transmitter knows each `g_i` exactly and that the
+  channel does not change. If the channel estimate is noisy or the link drifts,
+  tones loaded close to their limit will exceed the target error rate; a real
+  system would add a margin to the gap or re-run the loading.
+- The tests show that the code implements this model correctly (exact
+  agreement, exhaustive optimum, feasibility). They do not show that the model
+  predicts the bit rate of a real optical link.
 - Runtimes depend on the machine and on Python/NumPy overheads: the scan is
   vectorized NumPy, the heap is pure Python `heapq`. At small N the scan's
   per-round cost is mostly fixed NumPy call overhead, not the O(N) search.
