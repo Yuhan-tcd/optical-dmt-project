@@ -16,8 +16,9 @@ from src.data import make_channel
 from src.heap_allocator import allocate_heap
 from src.metrics import energy_used, paired_speedup
 from src.scan_allocator import allocate_scan
+from src.scan_python import allocate_scan_python
 
-METHODS = (allocate_scan, allocate_heap, allocate_heap_rebuild)
+METHODS = (allocate_scan, allocate_heap, allocate_heap_rebuild, allocate_scan_python)
 CHANNEL = {"max_freq_ghz": 25.0, "f3db_ghz": [8.0, 20.0], "fibre_km": [5.0, 40.0],
            "snr0_db": [20.0, 30.0], "notch_floor_db": 30.0, "noise_ripple_db": 1.0}
 
