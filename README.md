@@ -13,11 +13,13 @@ synthetic optical intensity-modulated, directly detected (IM/DD) DMT links.
 | Baseline (scan) | [`src/scan_allocator.py`](src/scan_allocator.py) |
 | Modification (heap) | [`src/heap_allocator.py`](src/heap_allocator.py) |
 | Ablation (heap, full rebuild each round) | [`src/ablation.py`](src/ablation.py) |
+| Implementation control (scan in plain Python) | [`src/scan_python.py`](src/scan_python.py) |
 | Channel generator | [`src/data.py`](src/data.py) |
 | Timing and statistics | [`src/metrics.py`](src/metrics.py) |
 | Experiment runner and figures | [`run_experiments.py`](run_experiments.py), [`make_figures.py`](make_figures.py) |
 | Configurations | [`configs/`](configs) |
 | Main results | [`results/final/`](results/final) |
+| Implementation-control results | [`results/implementation/`](results/implementation) |
 | Progress log | [`docs/progress.md`](docs/progress.md) |
 
 ## Model and interface
@@ -30,8 +32,8 @@ energy_i(b) = (gap / g_i) * (2**b - 1)
 next_cost_i(b) = (gap / g_i) * 2**b
 ```
 
-Call `allocate_scan`, `allocate_heap` or `allocate_heap_rebuild` with the same
-inputs: `(g, energy_budget, gap=1.0, bmax=10)`.
+Call `allocate_scan`, `allocate_heap`, `allocate_heap_rebuild` or
+`allocate_scan_python` with the same inputs: `(g, energy_budget, gap=1.0, bmax=10)`.
 
 | Input | Meaning |
 | --- | --- |
@@ -100,6 +102,13 @@ change off entirely gives back the scan baseline. `heap_rebuild` turns off only
 the local update, so comparing it with the heap separates the effect of the
 data structure from the effect of updating one entry per round.
 
+A second control, `scan_python`, asks a different question. The scan uses
+NumPy, so its O(N) search runs in compiled code, while the heap runs in plain
+Python. `scan_python` is the same scan written as a Python loop, with the same
+floating-point operations and tie rule. Comparing the heap with it measures the
+gain of O(log N) selection when both methods pay the same per-step cost of
+Python.
+
 A priority queue is a standard data structure (Cormen et al., *Introduction to
 Algorithms*, 4th ed., ch. 6; Python `heapq` documentation), and the Track D
 brief suggests using one for bit loading. The scan baseline was committed on
@@ -111,10 +120,10 @@ On the test machine (see Setup), every heap and ablation run agreed exactly
 with the scan, and every run stayed within budget. With the standard budget the
 heap was faster than the scan at every size: 6.7× at N = 64, about 7–8× up
 to N = 1024, then 15× at N = 4096 and 39× at N = 16384 (geometric mean of 20
-paired cases; every 95% CI is narrower than ±0.3×). The early plateau is larger than the
-complexity argument alone predicts. At small N the scan's time per round is
-mostly the fixed overhead of each NumPy call rather than the O(N) search. Above
-N = 1024 the O(N) term starts to dominate and the speed-up rises.
+paired cases; every 95% CI is narrower than ±0.3×). The early plateau is
+larger than the complexity argument alone predicts. At small N the scan's time
+per round is mostly the fixed overhead of each NumPy call rather than the O(N)
+search. Above N = 1024 the O(N) term starts to dominate and the speed-up rises.
 
 The ablation was slower than the scan at N = 256 (0.36×) and N = 1024 (0.12×),
 so the speed-up comes from updating one entry per round. In the stress sweep at
@@ -127,6 +136,22 @@ already 6.4× faster.
 Full numbers are in [`results/final/summary.csv`](results/final/summary.csv);
 the stress and example figures are in
 [`results/final/figures/`](results/final/figures).
+
+The implementation control (separate run, fresh seed 4000, N = 16 to 4096)
+confirms this explanation. The plain-Python scan was 4.4× faster than the
+NumPy scan at N = 16 and 1.6× faster at N = 64, because each NumPy call costs
+more than a short Python loop. From N = 256 it was slower, down to 0.062× at
+N = 4096. Against the plain-Python scan, the heap's speed-up grew from 1.4× at
+N = 16 to 236× at N = 4096, while against the NumPy scan it grew only from 6.0×
+to 14.7×. So the O(log N) selection gives most of the gain at large N, and
+NumPy's vectorized search hides much of it. At N = 4096 the heap's speed-up over
+the NumPy scan matched the main run (14.7× here, 15.0× there) on different
+channels.
+
+![Heap speed-up against the NumPy scan and the plain-Python scan](results/implementation/figures/implementation_control.png)
+
+Full numbers are in
+[`results/implementation/summary.csv`](results/implementation/summary.csv).
 
 ## Setup
 
@@ -152,8 +177,8 @@ python -m unittest discover -s tests -v
 ```
 
 The examples print the allocation, remaining energy, total bits and stop reason
-for small hand-computable cases. The tests run every allocator check on scan,
-heap and the ablation: hand examples, budget boundary, ties, caps, invalid
+for small hand-computable cases. The tests run every allocator check on the scan,
+the heap, the ablation and the plain-Python scan: hand examples, budget boundary, ties, caps, invalid
 inputs, unchanged input, an exhaustive optimum on tiny cases, and agreement on
 random and generated channels with energy recomputed from the formula. They
 also check the channel generator and the speed-up statistic. Each command
@@ -164,11 +189,13 @@ finishes in a few seconds.
 ```sh
 python run_experiments.py --config configs/smoke.json   # quick check, under 1 minute
 python run_experiments.py --config configs/final.json   # full comparison, measured 189.8 seconds
+python run_experiments.py --config configs/implementation.json   # implementation control, about 170 seconds
 ```
 
-Both commands end by printing one line per size and budget condition: mean
+Each command ends by printing one line per size and budget condition: mean
 bits, median scan and heap times, the heap's paired speed-up with its 95% CI,
-and the share of cases where the heap matched the scan exactly.
+and the share of cases where the heap matched the scan exactly. The
+implementation run adds the heap's speed-up over the plain-Python scan.
 
 The final command time above includes startup and figure generation on the
 listed Mac. The runner records 189.2 seconds before plotting in `run_info.json`.
@@ -178,14 +205,18 @@ Each run writes to `results/<config name>/` (created automatically):
 - `cases.csv`: one row per channel case and method, with bits, recomputed
   energy, feasibility, agreement with scan, median call time and setup time.
 - `summary.csv`: per size, budget condition and method, with the paired
-  speed-up versus scan and its 95% confidence interval.
+  speed-up versus scan and its 95% confidence interval. When the plain-Python
+  scan was run, three more columns give the speed-up versus it.
 - `representative.csv` and `run_info.json`: the example channel, the config,
   package versions, platform and pre-plotting run time.
 - `figures/example_channel.png`, `figures/runtime_vs_n.png`,
-  `figures/stress_budget.png`, drawn only from the CSV files.
-  `python make_figures.py results/final` redraws them.
+  `figures/stress_budget.png` and, for the implementation run,
+  `figures/implementation_control.png`, drawn only from the CSV files.
+  `python make_figures.py results/final` redraws them; a figure is skipped
+  when its data are not in the run.
 
-Only `results/final/` is committed; smoke and validation outputs are ignored.
+`results/final/` and `results/implementation/` are committed; smoke and
+validation outputs are ignored.
 
 There is no interactive interface. All figures come from the saved CSV files
 through `make_figures.py`, which `run_experiments.py` calls at the end.
@@ -206,13 +237,17 @@ machines and runs, so compare speed-up ratios rather than milliseconds.
   are drawn at random. Gap 9.8 dB, bit cap 8. The example figure shows test
   case 0 at N = 256, fixed in the config before the run.
 - **Splits.** Seeds are `[split, N, case]` with split 1000 for tests and smoke,
-  2000 for validation and 3000 for the final test. Bit loading has no trained
+  2000 for validation, 3000 for the final test and 4000 for the implementation
+  control. Bit loading has no trained
   parameters; the validation run only fixed the size grid, repeats, ablation
   limit and stress budgets (see the progress log) before any test channel ran.
 - **Settings.** Main: N ∈ {64, 256, 1024, 4096, 16384} at 1 energy unit per
   tone, 20 paired cases each; the ablation runs for N ≤ 1024. Stress: N = 16384
   with budgets 0 (B = 0), exactly the cheapest first bit (B = 1), 0.001 N,
-  0.01 N and 0.1 N.
+  0.01 N and 0.1 N. Implementation control: NumPy scan, plain-Python scan and
+  heap at N ∈ {16, 64, 256, 1024, 4096}, 20 paired cases each, standard budget.
+  Its sizes were chosen on validation channels and fixed in
+  `configs/implementation.json` before seed 4000 was run.
 - **Metrics.** Primary: paired speed-up `t_scan / t_method` per case (larger is
   better), reported as a geometric mean with a 95% bootstrap CI over whole
   cases (10,000 resamples). Also: agreement with scan (bits, remaining energy,
@@ -235,8 +270,9 @@ machines and runs, so compare speed-up ratios rather than milliseconds.
   agreement, exhaustive optimum, feasibility). They do not show that the model
   predicts the bit rate of a real optical link.
 - Runtimes depend on the machine and on Python/NumPy overheads: the scan is
-  vectorized NumPy, the heap is pure Python `heapq`. At small N the scan's
-  per-round cost is mostly fixed NumPy call overhead, not the O(N) search.
+  vectorized NumPy, the heap is plain Python `heapq`. The implementation
+  control separates the two effects for N ≤ 4096; it does not cover a compiled
+  heap, which would change the constants again.
 - When very few bits are bought, building the heap costs more than it saves.
 - Speed-up ratios depend on the machine and Python version, so the numbers
   above hold for the listed Mac; the ranking of the methods is the result to
