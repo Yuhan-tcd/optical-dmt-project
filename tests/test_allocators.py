@@ -42,7 +42,7 @@ def exhaustive_optimum(gains, budget, gap, cap):
 
 
 class AllocatorTests(unittest.TestCase):
-    """Every test runs on both methods."""
+    """Every test runs on all four allocators in METHODS."""
 
     def test_hand_examples(self):
         # (gains, budget, gap, cap, bits, remaining, stop reason)
