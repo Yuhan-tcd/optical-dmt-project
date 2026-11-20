@@ -26,5 +26,6 @@ jobs:
         run: |
           python -m examples.scan_demo
           python -m examples.heap_demo
+          python -m examples.memory_check
       - name: Run the smoke experiment
         run: python run_experiments.py --config configs/smoke.json

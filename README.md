@@ -93,7 +93,8 @@ Python tuples, an O(N) setup that a near-empty loop cannot pay back. The
 scan's setup is two small NumPy arrays.
 
 The heap also uses more memory: about 124 bytes per tone against 16 bytes for
-the scan, measured with `tracemalloc` at N = 16384. Both stay O(N).
+the scan, measured with `tracemalloc` at N = 16384
+(`python -m examples.memory_check`). Both stay O(N).
 
 The ablation `heap_rebuild` tests where the speed-up comes from. It still takes
 the cheapest entry from the top of a heap, but after every purchase it rebuilds
@@ -173,11 +174,13 @@ On Windows PowerShell, use `py -3.12 -m venv .venv` and
 ```sh
 python -m examples.scan_demo
 python -m examples.heap_demo
+python -m examples.memory_check
 python -m unittest discover -s tests -v
 ```
 
 The examples print the allocation, remaining energy, total bits and stop reason
-for small hand-computable cases. The tests run every allocator check on the scan,
+for small hand-computable cases. `memory_check` prints the working memory
+per tone of the scan and the heap at N = 16384. The tests run every allocator check on the scan,
 the heap, the ablation and the plain-Python scan: hand examples, budget boundary, ties, caps, invalid
 inputs, unchanged input, an exhaustive optimum on tiny cases, and agreement on
 random and generated channels with energy recomputed from the formula. They
