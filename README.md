@@ -305,4 +305,14 @@ machines and runs, so compare speed-up ratios rather than milliseconds.
 
 ## Contribution and assistance declaration
 
-*To be written by the author.*
+I used Claude (Anthropic) and Codex (OpenAI) as AI assistants throughout this
+project. They helped me write and review the code, tests and README. The report
+was prepared with the help of Claude (Anthropic), which did the writing and the
+layout; the choice of content, the experiments and the results are my own work.
+I chose the paper and the modification (min-heap selection). At each stage I
+asked the AI for suggestions based on the work done so far, and I chose the
+final comparison experiment, the plain-Python scan control, myself. I checked
+the small examples by hand, ran all final experiments on my Mac, checked the
+results, and reviewed and committed the final changes. Commits shown with the
+author "Claude" in the repository history were made by Claude on my
+instructions.
