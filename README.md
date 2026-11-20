@@ -158,7 +158,27 @@ Full numbers are in
 
 Final experiments were run on a MacBook Air (Mac17,3, Apple M5, 16 GB RAM),
 macOS 27.0.1 (arm64), with Python 3.12.14, NumPy 2.5.3 and Matplotlib 3.11.2.
-The Mac was connected to AC power. Run from the repository root:
+The Mac was connected to AC power.
+
+Get the code:
+
+```sh
+git clone https://github.com/Yuhan-tcd/optical-dmt-project.git
+cd optical-dmt-project
+```
+
+Then create an environment with **either** conda or venv, from the repository
+root.
+
+With conda (Anaconda, Miniconda or Miniforge):
+
+```sh
+conda create -n optical-dmt python=3.12 -y
+conda activate optical-dmt
+python -m pip install -r requirements.txt
+```
+
+With Python's built-in venv:
 
 ```sh
 python3.12 -m venv .venv
@@ -168,6 +188,9 @@ python -m pip install -r requirements.txt
 
 On Windows PowerShell, use `py -3.12 -m venv .venv` and
 `.venv\Scripts\Activate.ps1` instead (not tested).
+
+Check the setup with `python -m unittest discover -s tests -v`; all 15 tests
+should pass in a few seconds.
 
 ## Run the examples and tests
 
