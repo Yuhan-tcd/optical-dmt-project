@@ -104,11 +104,12 @@ the local update, so comparing it with the heap separates the effect of the
 data structure from the effect of updating one entry per round.
 
 A second control, `scan_python`, asks a different question. The scan uses
-NumPy, so its O(N) search runs in compiled code, while the heap runs in plain
-Python. `scan_python` is the same scan written as a Python loop, with the same
-floating-point operations and tie rule. Comparing the heap with it measures the
-gain of O(log N) selection when both methods pay the same per-step cost of
-Python.
+NumPy, so its O(N) search runs in compiled code, while the heap allocator's
+main loop is Python that calls `heapq` (whose push and pop are implemented in C
+in CPython). `scan_python` is the same scan written as a Python loop, with the
+same floating-point operations and tie rule. Comparing the heap with it
+measures the gain of O(log N) selection when both methods run their main loop
+in Python.
 
 A priority queue is a standard data structure (Cormen et al., *Introduction to
 Algorithms*, 4th ed., ch. 6; Python `heapq` documentation), and the Track D
@@ -122,9 +123,9 @@ with the scan, and every run stayed within budget. With the standard budget the
 heap was faster than the scan at every size: 6.7× at N = 64, about 7–8× up
 to N = 1024, then 15× at N = 4096 and 39× at N = 16384 (geometric mean of 20
 paired cases; every 95% CI is narrower than ±0.3×). The early plateau is
-larger than the complexity argument alone predicts. At small N the scan's time
-per round is mostly the fixed overhead of each NumPy call rather than the O(N)
-search. Above N = 1024 the O(N) term starts to dominate and the speed-up rises.
+larger than the complexity argument alone predicts. A likely explanation is
+that at small N the fixed overhead of each NumPy call outweighs the O(N) search,
+which takes over at larger N; these two costs were not timed separately.
 
 The ablation was slower than the scan at N = 256 (0.36×) and N = 1024 (0.12×),
 so the speed-up comes from updating one entry per round. In the stress sweep at
@@ -139,13 +140,14 @@ the stress and example figures are in
 [`results/final/figures/`](results/final/figures).
 
 The implementation control (separate run, fresh seed 4000, N = 16 to 4096)
-confirms this explanation. The plain-Python scan was 4.4× faster than the
-NumPy scan at N = 16 and 1.6× faster at N = 64, because each NumPy call costs
-more than a short Python loop. From N = 256 it was slower, down to 0.062× at
+is consistent with this explanation. The plain-Python scan was 4.4× faster than the
+NumPy scan at N = 16 and 1.6× faster at N = 64, consistent with each NumPy
+call costing more than a short Python loop. From N = 256 it was slower, down to 0.062× at
 N = 4096. Against the plain-Python scan, the heap's speed-up grew from 1.4× at
 N = 16 to 236× at N = 4096, while against the NumPy scan it grew only from 6.0×
-to 14.7×. So the O(log N) selection gives most of the gain at large N, and
-NumPy's vectorized search hides much of it. At N = 4096 the heap's speed-up over
+to 14.7×. The heap's advantage grows with N against both scans and is much larger
+against the plain-Python one, so NumPy's vectorized search hides part of the
+gain of O(log N) selection. At N = 4096 the heap's speed-up over
 the NumPy scan matched the main run (14.7× here, 15.0× there) on different
 channels.
 
@@ -296,9 +298,10 @@ machines and runs, so compare speed-up ratios rather than milliseconds.
   agreement, exhaustive optimum, feasibility). They do not show that the model
   predicts the bit rate of a real optical link.
 - Runtimes depend on the machine and on Python/NumPy overheads: the scan is
-  vectorized NumPy, the heap is plain Python `heapq`. The implementation
-  control separates the two effects for N ≤ 4096; it does not cover a compiled
-  heap, which would change the constants again.
+  vectorized NumPy, while the heap allocator is a Python loop that calls the
+  standard-library `heapq` (implemented in C in CPython). The implementation
+  control separates the two effects for N ≤ 4096; it does not cover a fully
+  compiled allocator, which would change the constants again.
 - When very few bits are bought, building the heap costs more than it saves.
 - Speed-up ratios depend on the machine and Python version, so the numbers
   above hold for the listed Mac; the ranking of the methods is the result to

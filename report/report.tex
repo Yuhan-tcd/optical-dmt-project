@@ -1,50 +1,60 @@
-\documentclass[10pt,a4paper]{article}
-\usepackage[margin=1.9cm]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
+\documentclass[conference,a4paper]{IEEEtran}
 \usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{enumitem}
-\usepackage{caption}
-\captionsetup{font=small,labelfont=bf}
-\setlist{nosep,leftmargin=1.2em}
-\setlength{\parskip}{3pt}
-\setlength{\parindent}{0pt}
+\usepackage{graphicx,booktabs,xcolor}
+\usepackage{url}
 \graphicspath{{../results/final/figures/}{./}}
 
-\title{\vspace{-1.6cm}Priority-queue selection for discrete bit loading\\
-on synthetic optical DMT channels}
-\author{Yuhan Su \quad EEP55C36 Computational Methods and Algorithms, Track D}
-\date{November 2026}
-
 \begin{document}
-\maketitle
-\vspace{-0.9cm}
 
-\section{Problem and paper}
+\title{Priority-Queue Selection for Discrete Bit Loading on Synthetic Optical DMT Channels}
+
+\author{\IEEEauthorblockN{Yuhan Su}
+\IEEEauthorblockA{EEP55C36 Computational Methods and Algorithms, Track D\\
+Trinity College Dublin\\
+November 2026}}
+
+\maketitle
+
+\begin{abstract}
+Greedy marginal-energy bit loading buys bits one at a time, always the
+cheapest next one. The baseline finds that bit by scanning every tone, and
+this project finds it with a binary min-heap instead. Both methods return
+identical allocations, so the comparison is about runtime and working
+memory. On synthetic
+intensity-modulated, directly detected (IM/DD) DMT channels with the standard
+budget, the heap was $6.7\times$ faster at $N=64$ tones and $39\times$ faster
+at $N=16384$. A version that rebuilds the heap every round was slower than
+the scan at $N=256$ and $1024$, which shows that the gain comes from updating
+one entry per round. The heap was slower in the zero- and one-bit stress cases.
+A plain-Python scan showed that NumPy's vectorized search hides part of the
+heap's gain at large $N$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+bit loading, discrete multitone, priority queue, IM/DD optical links
+\end{IEEEkeywords}
+
+\section{Problem and Paper}
 
 Discrete multitone (DMT) modulation sends data on many subcarriers, called
 tones, at different electrical frequencies. In an intensity-modulated,
 directly detected (IM/DD) optical link the signal-to-noise ratio (SNR) differs
 strongly between tones: component bandwidth makes it fall with frequency, and
 chromatic dispersion (CD) creates deep notches~\cite{eiselt,zhu}. Bit loading
-chooses an integer number of bits for every tone so that the total is as large
-as possible within a fixed energy budget.
+gives every tone an integer number of bits, making the total as large as a
+fixed energy budget allows.
 
-Campello~\cite{campello} gives practical bit-loading algorithms built on a
+Campello~\cite{campello} builds practical bit-loading algorithms on a
 discrete marginal-energy rule: buy bits one at a time, always the cheapest
-next one. Following the Track D scope, this project implements that core with
-a full scan over all tones as the baseline, and does not reproduce the
-paper's accelerations. The change replaces the scan with a priority queue.
-Both methods return the same allocation, so the comparison is about
-computational cost. The model assumes independent tones, the SNR-gap
+next one. Following the Track D scope, this project implements that core as
+the baseline, with a full scan over all tones, and leaves out the paper's
+accelerations. The change replaces the scan with a priority queue. Since both
+methods return the same allocation, the comparison is about computational
+cost. The model assumes independent tones, the SNR-gap
 approximation and a channel that the transmitter knows exactly; all channels
 are synthetic.
 
-\section{Mathematics and implementation}
+\section{Mathematics and Implementation}
 
 For tones $i = 0,\dots,N-1$, let $g_i>0$ be the SNR per unit transmitted
 energy (linear), $\Gamma\ge 1$ the SNR gap, $b_i\in\{0,\dots,b_{\max}\}$ the
@@ -52,15 +62,15 @@ bits on tone $i$ and $E$ the energy budget. Loading $b$ bits on tone $i$ costs
 $e_i(b)=\frac{\Gamma}{g_i}(2^{b}-1)$, and the optimization problem is
 \begin{equation}
 \max_{\mathbf b}\ \sum_{i} b_i
-\quad\text{subject to}\quad \sum_i e_i(b_i)\le E,\qquad
+\ \ \text{s.t.}\ \ \sum_i e_i(b_i)\le E,\ \
 b_i\in\{0,\dots,b_{\max}\}.
 \end{equation}
 The next bit on tone $i$ costs $c_i = e_i(b_i+1)-e_i(b_i)=\frac{\Gamma}{g_i}2^{b_i}$,
 so each purchase doubles that tone's next cost. The algorithm starts with
 $b_i=0$, $c_i=\Gamma/g_i$ and remaining energy $R=E$. Each round selects
 $i^\ast=\arg\min_{i:\,b_i<b_{\max}} c_i$ (the lower index on exact ties). It
-stops with \texttt{budget\_exhausted} if $c_{i^\ast}>R$, or with
-\texttt{all\_capped} if no tone is below the cap; otherwise it sets
+stops when $c_{i^\ast}>R$ (budget exhausted) or when no tone is below the
+cap (all capped); otherwise it sets
 $R\leftarrow R-c_{i^\ast}$, $b_{i^\ast}\leftarrow b_{i^\ast}+1$ and
 $c_{i^\ast}\leftarrow 2c_{i^\ast}$. Because every tone's costs increase, the $k$
 cheapest increments over all tones can always be bought in order, so the
@@ -68,22 +78,21 @@ greedy rule reaches the largest bit count the budget allows at the lowest
 energy for that count. With $B$ purchased bits the scan takes
 $O(N(B+1))$ time and $O(N)$ extra memory.
 
-The baseline is in \texttt{src/scan\_allocator.py}; input checks and
-initialization are shared in \texttt{src/common.py}. Fifteen local tests
-(\texttt{tests/test\_allocators.py}) run every check on all methods: hand
+The suite contains 15 unit tests, including allocator checks that run on
+all four implementations: hand
 examples, zero budget, zero cap, the exact budget boundary, ties, invalid
 inputs, unchanged input arrays and finite outputs of the right shape. The
 strongest check compares 300 tiny random problems against exhaustive search
 in exact rational arithmetic. Further checks recompute the used energy from
-the formula and confirm that it stays within the budget. These tests show that
-the code implements the model; they do not show that the model predicts the
-bit rate of a real link.
+the formula and confirm that it stays within the budget. These tests check the
+code against the model. Whether the model predicts the bit rate of a real
+link is a separate question that they cannot answer.
 
-\section{The change: priority-queue selection}
+\section{The Change: Priority-Queue Selection}
 
 Only the selection step changes. The scan compares all $N$ next-bit costs
 with \texttt{np.argmin} every round, which takes $\Theta(N)$ time. The
-modification (\texttt{src/heap\_allocator.py}) keeps one
+modification keeps one
 $(c_i, i)$ entry per tone in a binary min-heap. Reading the cheapest entry
 takes $O(1)$; after a purchase only that entry is removed and, if the tone is
 still below the cap, pushed back with its doubled cost in $O(\log N)$. Tuples
@@ -91,50 +100,58 @@ compare by cost and then index, so ties follow the same rule as
 \texttt{np.argmin}, and both methods perform the same floating-point
 operations in the same order. The allocations are therefore identical.
 
-The complexities were recorded with the heap implementation: $O(N + B\log N)$
-time for the heap against $O(N(B+1))$ for the scan. The expected trade-off
-follows from them. The heap should help when many bits are bought on many
-tones, more so as $N$ grows. It should hurt when almost no bits are bought,
+The complexities were recorded when the heap was added, before any timing:
+$O(N + B\log N)$ for the heap against $O(N(B+1))$ for the scan. They predict
+that the heap helps when many bits are bought on many tones, more so as $N$
+grows. It should hurt when almost no bits are bought,
 because building the heap creates $N$ Python tuples, an $O(N)$ setup that a
-near-empty loop cannot pay back. The extra costs are this setup and memory:
+near-empty loop cannot pay back. It also needs more memory:
 about 124 bytes per tone for the heap state against 16 bytes for the scan
-(measured with \texttt{tracemalloc} at $N=16384$ by \texttt{examples/memory\_check.py}). A priority queue is a
-standard data structure~\cite{clrs,heapq}, and the Track D brief suggests it
-for this method; it is not claimed as new. The baseline was committed on
-14 November before the heap was added on 15 November.
+(measured with \texttt{tracemalloc} at $N=16384$). A priority queue is a
+standard data structure~\cite{clrs,heapq}.
 
-Switching the change off entirely gives back the scan. To find which part of
-the change matters, an ablation (\texttt{src/ablation.py},
-\texttt{heap\_rebuild}) keeps heap selection but rebuilds the whole heap with
-\texttt{heapify} after every purchase instead of the local pop and push.
+Removing the change entirely gives back the scan. To find out which part of
+it matters, an ablation (\texttt{heap\_rebuild}) keeps heap selection but
+rebuilds the whole heap with \texttt{heapify} after every purchase, in place
+of the local pop and push.
 
 \section{Experiments}
 
-\textbf{Synthetic data.} Each case is one channel realization (\texttt{src/data.py}) over a fixed
+\subsection{Synthetic Data}
+Each case is one channel realization over a fixed
 0--25\,GHz band, so a larger $N$ samples the same band more densely:
 \begin{equation}
-g_i = 10^{\mathrm{SNR}_0/10}\,
-\frac{1}{1+(f_i/f_{\mathrm{3dB}})^2}\,
-\bigl[\epsilon+(1-\epsilon)\cos^2(\pi\lambda^2 D L f_i^2/c)\bigr]\,
+\begin{aligned}
+g_i ={}& 10^{\mathrm{SNR}_0/10}\,
+\frac{1}{1+(f_i/f_{\mathrm{3dB}})^2}\\
+&\times\bigl[\epsilon+(1-\epsilon)\cos^2(\pi\lambda^2 D L f_i^2/c)\bigr]\,
 10^{-n_i/10}.
+\end{aligned}
 \end{equation}
-The first factor is component rolloff and the second is CD power fading in
-double-sideband IM/DD, the DC-normalized squared small-signal response
-of~\cite{zhu}. Here $\lambda=1550$\,nm, $D=17$\,ps/(nm\,km), $\epsilon$ is a
-synthetic $-30$\,dB notch floor and $n_i\sim\mathcal N(0,1)$\,dB is noise
-ripple. Per case, $f_{\mathrm{3dB}}\in[8,20]$\,GHz, fibre length
+Here $f_i=\frac{i+1}{N}\cdot 25$\,GHz is the electrical frequency of tone $i$
+and $\mathrm{SNR}_0$ is the low-frequency SNR in dB. The second factor is
+first-order component rolloff with 3-dB bandwidth $f_{\mathrm{3dB}}$. The third
+is CD power fading in double-sideband IM/DD, the DC-normalized squared
+small-signal response of~\cite{zhu}, with wavelength $\lambda=1550$\,nm,
+dispersion $D=17$\,ps/(nm\,km), fibre length $L$ and speed of light $c$;
+$\epsilon$ is a synthetic $-30$\,dB notch floor that keeps every $g_i>0$.
+The last factor is noise ripple, $n_i\sim\mathcal N(0,1)$\,dB. Per case, $f_{\mathrm{3dB}}\in[8,20]$\,GHz,
 $L\in[5,40]$\,km and $\mathrm{SNR}_0\in[20,30]$\,dB are drawn uniformly. All
-runs use $\Gamma=9.8$\,dB (uncoded QAM at a symbol error rate near
-$10^{-7}$~\cite{starr}), $b_{\max}=8$ and $E=N$, about 3 bits per tone.
+runs use $\Gamma=9.8$\,dB (uncoded quadrature amplitude modulation, QAM, at a
+symbol error rate near $10^{-7}$~\cite{starr}) and $b_{\max}=8$; the standard
+budget is $E=N$, about 3 bits per tone.
 
-\textbf{Separation.} Seeds are $[\text{split}, N, \text{case}]$ with split 1000 for development and
-tests, 2000 for validation and 3000 for the final test. Bit loading has no
-trained parameters. The validation run only fixed the protocol: the ablation
-was limited to $N\le 1024$ because it took about 2\,s per call at $N=4096$,
-and the stress budgets were chosen. The protocol was committed in
-\texttt{configs/final.json} before any test channel was run.
+\subsection{Development, Validation and Test Splits}
+Seeds are $[\text{split}, N, \text{case}]$ with split 1000 for development and
+tests, 2000 for validation, 3000 for the final test and 4000 for the
+implementation control. Bit loading has no
+trained parameters, so the validation run was used only to set the protocol.
+It limited the ablation to $N\le 1024$, because one call took about 2\,s at
+$N=4096$, and it chose the stress budgets. All of this was settled before any
+test channel was run.
 
-\textbf{Settings and metrics.} The main comparison uses $N\in\{64, 256, 1024, 4096, 16384\}$ with 20 paired
+\subsection{Settings and Metrics}
+The main comparison uses $N\in\{64, 256, 1024, 4096, 16384\}$ with 20 paired
 cases each. The stress case uses $N=16384$ with budgets $E=0$ ($B=0$), $E$
 equal to the cheapest first bit ($B=1$), and $E=0.001N$, $0.01N$, $0.1N$. The
 primary metric, fixed in advance, is the paired speed-up
@@ -149,16 +166,17 @@ includes input checks and setup, and setup is also timed alone. All results
 come from one MacBook Air (Apple M5, 16\,GB, macOS 27.0.1) with Python 3.12.14
 and NumPy 2.5.3.
 
-\section{Results and interpretation}
+\section{Results and Interpretation}
 
+\subsection{Main Comparison}
 Every heap and ablation run agreed exactly with the scan and every run stayed
 within budget. Table~\ref{tab:main} and Fig.~\ref{fig:runtime} show the main
 comparison. The heap was faster at every size, from $6.7\times$ at $N=64$ to
 $39\times$ at $N=16384$, with narrow CIs because channel-to-channel variation
 in the paired ratio is small.
 
-\begin{table}[h]
-\centering\small
+\begin{table*}[!t]
+\centering
 \caption{Main comparison (median over 20 paired cases; speed-up is the
 geometric mean with 95\% bootstrap CI).}
 \label{tab:main}
@@ -173,67 +191,97 @@ $N$ & mean $B$ & scan (ms) & heap (ms) & heap speed-up & heap\_rebuild speed-up\
 16384 & 50321  & 735   & 18.9  & 39.08 [38.82, 39.34] & --\\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{figure}[h]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{runtime_vs_n.png}
+\includegraphics[width=0.68\textwidth]{runtime_vs_n.png}
 \caption{Median call time (left) and paired speed-up over the scan with 95\%
-CI (right) versus $N$, standard budget. Produced by \texttt{make\_figures.py}
+CI (right) versus $N$, standard budget. Drawn by \texttt{make\_figures.py}
 from \texttt{results/final/summary.csv}.}
 \label{fig:runtime}
-\end{figure}
+\end{figure*}
 
 The speed-up stayed near $7$--$8\times$ up to $N=1024$ and only then grew.
-This plateau was not predicted by the complexity argument. At small $N$ the
-scan's time per round is mostly the fixed cost of each NumPy call, not the
-$O(N)$ search; above $N=1024$ the $O(N)$ term starts to dominate. The ablation
-shows where the gain comes from: rebuilding the heap every round was slower
-than the scan from $N=256$ ($0.36\times$) and reached $0.12\times$ at
-$N=1024$, so the benefit comes from updating one entry per round, not from
-using a heap.
+The complexity argument did not predict this plateau. A likely explanation
+is that at small $N$ the fixed cost of each NumPy call outweighs the $O(N)$
+search, which only takes over at larger $N$; these two costs were not timed
+separately. The ablation shows where
+the gain comes from. Rebuilding the heap every round was slower than the scan
+from $N=256$ ($0.36\times$) and reached $0.12\times$ at $N=1024$, so the
+benefit depends on updating one entry per round.
 
-\begin{figure}[h]
+
+\subsection{Stress Case: Very Small Budgets}
+At $N=16384$ the heap failed where expected. With $B=0$ and $B=1$ it ran at
+$0.025\times$ and $0.038\times$ the scan's speed, because its setup took
+1.15\,ms against 0.012\,ms for the scan. The heap already won with $E=0.001N$ ($B\approx664$,
+$6.4\times$, CI $[5.4, 7.7]$).
+
+\subsection{Implementation Control}
+The scan uses vectorized NumPy, while the heap allocator is a Python loop
+that calls the standard-library \texttt{heapq} (implemented in C in CPython).
+Part of the gap could therefore come from constant factors. To separate the two, I timed a plain-Python scan with the same
+operations and tie rule against both methods in a separate run (split 4000, $N=16$ to $4096$, 20 paired cases,
+standard budget; sizes fixed on validation channels). All three methods agreed
+exactly. Table~\ref{tab:impl} shows that the Python scan beat the NumPy scan
+at $N\le 64$, consistent with a fixed per-call cost in NumPy, and lost from
+$N=256$. Against the Python scan the heap's speed-up grew from $1.4\times$ to
+$236\times$, while against the NumPy scan it grew only from $6.0\times$ to
+$14.7\times$. The heap's advantage grows with $N$ against both scans, and it is much
+larger against the plain-Python one, so vectorized search hides part of the
+gain of $O(\log N)$ selection. At $N=4096$ the heap's
+speed-up over the NumPy scan matched the main run ($14.7\times$ against
+$15.0\times$) on different channels.
+
+\begin{table}[!t]
 \centering
-\includegraphics[width=0.49\textwidth]{stress_budget.png}\hfill
-\includegraphics[width=0.49\textwidth]{example_channel.png}
-\caption{Left: stress case, heap speed-up versus budget at $N=16384$ (95\%
-CI). Right: representative test channel (case 0, $N=256$, fixed before the
-run) and its allocation. Both produced by \texttt{make\_figures.py}.}
-\label{fig:stress}
-\end{figure}
+\caption{Implementation control: paired speed-ups (geometric mean of 20 cases;
+every 95\% CI is within $\pm3.5\%$ of the mean).}
+\label{tab:impl}
+\setlength{\tabcolsep}{3pt}\begin{tabular}{rccc}
+\toprule
+$N$ & Py scan / NumPy scan & heap / NumPy scan & heap / Py scan\\
+\midrule
+16   & 4.36  & 5.98  & 1.37\\
+64   & 1.62  & 6.50  & 4.02\\
+256  & 0.48  & 6.65  & 13.9\\
+1024 & 0.139 & 8.17  & 58.8\\
+4096 & 0.062 & 14.7  & 236\\
+\bottomrule
+\end{tabular}
+\end{table}
 
-The stress case (Fig.~\ref{fig:stress}, left) confirms the predicted failure.
-With $B=0$ and $B=1$ the heap ran at $0.025\times$ and $0.038\times$ the
-scan's speed, because its 1.15\,ms setup dominates while the scan's setup
-takes 0.012\,ms. The heap already won with $E=0.001N$ ($B\approx664$,
-$6.4\times$, CI $[5.4, 7.7]$); this CI is the widest because $B$ varies more
-between channels at small budgets. The right panel shows the expected loading
-pattern: fewer bits at high frequency and none in the dispersion notches.
-
-The least convincing result is the size of the speed-up. It depends on the
-machine and on the different constant factors of vectorized NumPy and
-pure-Python \texttt{heapq}; a development run on a cloud Linux machine gave
-the same ranking with smaller ratios. Pausing garbage collection, as
-\texttt{timeit} does, slightly favours the heap, which creates a new tuple
-every round. The ranking of the methods, the ablation result and the
-small-budget failure are the conclusions supported here. The model itself
-fails when the channel estimate is noisy or drifts: tones loaded near their
-limit would then exceed the target error rate.
+\subsection{Limits of the Conclusions}
+The exact size of the speed-up is the least reliable result. It depends on
+the machine, and a fully compiled allocator, which the control does not cover,
+would change the constants again. A development run on a cloud Linux machine gave
+the same ranking with smaller ratios. Typical IM/DD DMT links use up to about a
+thousand tones; in that range the heap was $6.7$--$8.4\times$ faster, and the
+larger sizes mainly show how the gap grows with $N$. What the data support are the ranking
+of the methods, the ablation result and the failure at very small budgets.
+Total bits is the model's optimization objective; it says nothing about the
+measured bit rate or error rate of a real link. The model also breaks down
+when the channel estimate is noisy or drifts, because tones loaded close to
+their limit would then exceed the target error rate.
 
 \section{Reproduction}
 
 Repository: \url{https://github.com/Yuhan-tcd/optical-dmt-project}, tag
 \texttt{v1.0-submission}, commit
 \textcolor{red}{[full hash added at submission]}. After installing
-\texttt{requirements.txt} (Python 3.12), \texttt{python -m unittest discover
--s tests -v} runs the checks, \texttt{python run\_experiments.py -{}-config
-configs/smoke.json} runs a seconds-long example, and \texttt{python
-run\_experiments.py -{}-config configs/final.json} reproduces every table and
-figure in this report into \texttt{results/final/} (189\,s on the machine
-above). The report source is \texttt{report/report.tex}.
+\texttt{requirements.txt} with Python~3.12 (conda and venv steps are in the
+README), the key commands are:
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item \texttt{python -m unittest discover -s tests -v}: all checks, a few seconds;
+\item \texttt{python run\_experiments.py -{}-config configs/smoke.json}: quick run of both methods, under 10\,s;
+\item \texttt{python run\_experiments.py -{}-config configs/final.json}: Table~\ref{tab:main}, Fig.~\ref{fig:runtime} and the stress case, 189\,s;
+\item \texttt{python run\_experiments.py -{}-config configs/implementation.json}: Table~\ref{tab:impl}, about 170\,s.
+\end{itemize}
+Each run writes CSV results and figures to \texttt{results/<config name>/}.
 
-\textbf{Contribution and assistance.} I used Claude (Anthropic) and Codex
+\subsection{Contribution and AI Assistance}
+I used Claude (Anthropic) and Codex
 (OpenAI) as AI assistants throughout this project. They helped me write and
 review the code, tests and README. This report was prepared with the help of
 Claude (Anthropic), which did the writing and the layout; the choice of
@@ -245,7 +293,7 @@ examples by hand, ran all final experiments on my Mac, checked the results,
 and reviewed and committed the final changes. Commits shown with the author
 ``Claude'' in the repository history were made by Claude on my instructions.
 
-\begin{thebibliography}{9}\small
+\begin{thebibliography}{9}
 \bibitem{campello} J.~Campello, ``Practical bit loading for DMT,'' in
 \emph{Proc. IEEE ICC}, vol.~2, 1999, pp.~801--805, doi:10.1109/ICC.1999.765384.
 \bibitem{eiselt} N.~Eiselt \emph{et al.}, ``Performance comparison of
