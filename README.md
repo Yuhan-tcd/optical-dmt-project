@@ -329,7 +329,7 @@ machines and runs, so compare speed-up ratios rather than milliseconds.
   Algorithms*, 4th ed., MIT Press, 2022, ch. 6 (heaps and priority queues).
 - [Python 3.12 heapq documentation](https://docs.python.org/3.12/library/heapq.html).
 
-## Contribution and assistance declaration
+## Contribution and AI Assistance
 
 I used Claude (Anthropic) and Codex (OpenAI) as AI assistants throughout this
 project. They helped me write and review the code, tests and README. The report
