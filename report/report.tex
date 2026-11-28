@@ -2,6 +2,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx,booktabs,xcolor}
 \usepackage{url}
+\graphicspath{{../results/final/figures/}}
 \graphicspath{{../results/final/figures/}{./}}
 
 \begin{document}
@@ -267,11 +268,12 @@ their limit would then exceed the target error rate.
 
 \section{Reproduction}
 
+{\raggedright
 Repository: \url{https://github.com/Yuhan-tcd/optical-dmt-project}, tag
-\texttt{v1.0-submission}, commit
-\textcolor{red}{[full hash added at submission]}. After installing
+\texttt{v1.0-submission}; code and results as of commit
+\texttt{6c505d2166b8621ce894b0a0053666e7a76ad7c4}. After installing
 \texttt{requirements.txt} with Python~3.12 (conda and venv steps are in the
-README), the key commands are:
+README), the key commands are:\par}
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \item \texttt{python -m unittest discover -s tests -v}: all checks, a few seconds;
 \item \texttt{python run\_experiments.py -{}-config configs/smoke.json}: quick run of both methods, under 10\,s;
